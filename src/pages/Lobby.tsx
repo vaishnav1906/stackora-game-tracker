@@ -8,8 +8,7 @@ import { ArrowLeft, Play } from "lucide-react";
 export default function Lobby() {
   const { state } = useGame();
   const nav = useNavigate();
-  const youAreHost = state.players.find((p) => p.isYou)?.isHost ?? state.players.some((p) => p.isHost && p.isYou);
-  // Treat "You" as the host viewer for demo purposes so Start Game shows
+  // For the demo, always show "Start Game" — in real multiplayer this is host-only
   const showStart = true;
 
   return (
