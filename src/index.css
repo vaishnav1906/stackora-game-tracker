@@ -2,95 +2,93 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
-*/
+/* Stackora — premium dark casino design system. All colors HSL. */
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    /* Surfaces — deep charcoal / felt black */
+    --background: 150 12% 5%;
+    --foreground: 45 25% 94%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --surface: 150 14% 8%;
+    --surface-2: 150 14% 11%;
+    --surface-3: 150 12% 14%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --card: 150 14% 9%;
+    --card-foreground: 45 25% 94%;
 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    --popover: 150 16% 7%;
+    --popover-foreground: 45 25% 94%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    /* Felt green — primary */
+    --felt: 150 55% 22%;
+    --felt-deep: 150 60% 14%;
+    --felt-glow: 150 70% 38%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --primary: 150 60% 32%;
+    --primary-foreground: 45 40% 96%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    /* Gold — secondary accent */
+    --gold: 42 78% 58%;
+    --gold-soft: 42 60% 50%;
+    --gold-deep: 38 70% 38%;
+    --gold-foreground: 150 30% 8%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --secondary: 150 14% 14%;
+    --secondary-foreground: 45 25% 94%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --muted: 150 10% 14%;
+    --muted-foreground: 150 8% 60%;
 
-    --radius: 0.5rem;
+    --accent: 42 78% 58%;
+    --accent-foreground: 150 30% 8%;
 
-    --sidebar-background: 0 0% 98%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 45 30% 96%;
 
-    --sidebar-foreground: 240 5.3% 26.1%;
+    --success: 145 65% 45%;
+    --success-foreground: 150 30% 8%;
 
-    --sidebar-primary: 240 5.9% 10%;
+    --warning: 38 90% 55%;
+    --warning-foreground: 150 30% 8%;
 
-    --sidebar-primary-foreground: 0 0% 98%;
+    --border: 150 12% 18%;
+    --border-strong: 150 12% 26%;
+    --input: 150 14% 14%;
+    --ring: 42 78% 58%;
 
-    --sidebar-accent: 240 4.8% 95.9%;
+    --radius: 1rem;
 
-    --sidebar-accent-foreground: 240 5.9% 10%;
+    /* Gradients */
+    --gradient-felt: radial-gradient(ellipse at center, hsl(150 55% 18%) 0%, hsl(150 60% 10%) 55%, hsl(150 20% 5%) 100%);
+    --gradient-gold: linear-gradient(135deg, hsl(48 90% 70%) 0%, hsl(42 78% 58%) 45%, hsl(36 70% 42%) 100%);
+    --gradient-raise: linear-gradient(135deg, hsl(42 78% 58%) 0%, hsl(150 60% 32%) 100%);
+    --gradient-pot-plate: radial-gradient(circle at 50% 35%, hsl(150 55% 26%) 0%, hsl(150 60% 14%) 70%, hsl(150 50% 10%) 100%);
 
-    --sidebar-border: 220 13% 91%;
+    /* Shadows */
+    --shadow-gold-glow: 0 0 0 1px hsl(42 78% 58% / 0.35), 0 8px 30px -8px hsl(42 78% 58% / 0.45);
+    --shadow-felt: 0 20px 50px -20px hsl(150 80% 8% / 0.9), inset 0 1px 0 0 hsl(45 30% 96% / 0.04);
+    --shadow-chip: 0 2px 0 0 hsl(0 0% 0% / 0.5), 0 6px 14px -4px hsl(0 0% 0% / 0.6), inset 0 1px 0 0 hsl(45 30% 96% / 0.18);
+    --shadow-elevated: 0 10px 40px -12px hsl(0 0% 0% / 0.7);
 
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    /* Easing */
+    --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Sidebar (kept for shadcn compat) */
+    --sidebar-background: 150 14% 7%;
+    --sidebar-foreground: 45 25% 94%;
+    --sidebar-primary: 42 78% 58%;
+    --sidebar-primary-foreground: 150 30% 8%;
+    --sidebar-accent: 150 14% 12%;
+    --sidebar-accent-foreground: 45 25% 94%;
+    --sidebar-border: 150 12% 18%;
+    --sidebar-ring: 42 78% 58%;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    /* Same — app is dark by default */
+    --background: 150 12% 5%;
+    --foreground: 45 25% 94%;
   }
 }
 
@@ -99,7 +97,91 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground;
+  html, body, #root {
+    height: 100%;
   }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 50% 0%, hsl(150 55% 12% / 0.6), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 50% 100%, hsl(150 60% 10% / 0.5), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  /* Premium numerals everywhere we want them */
+  .font-display {
+    font-family: "Playfair Display", Georgia, serif;
+    font-feature-settings: "lnum" 1;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .felt-bg {
+    background: var(--gradient-felt);
+  }
+
+  .gold-text {
+    background: var(--gradient-gold);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .gold-border {
+    border: 1px solid hsl(var(--gold) / 0.4);
+  }
+
+  .glass-surface {
+    background: linear-gradient(180deg, hsl(var(--surface-2) / 0.85), hsl(var(--surface) / 0.85));
+    backdrop-filter: blur(12px);
+    border: 1px solid hsl(var(--border) / 0.7);
+  }
+
+  .pot-plate {
+    background: var(--gradient-pot-plate);
+    box-shadow:
+      0 0 0 1px hsl(var(--gold) / 0.35),
+      0 0 60px -10px hsl(var(--gold) / 0.25),
+      inset 0 1px 0 0 hsl(45 30% 96% / 0.06),
+      inset 0 -20px 40px -20px hsl(0 0% 0% / 0.6);
+  }
+
+  .chip-shadow {
+    box-shadow: var(--shadow-chip);
+  }
+
+  /* Animated shimmer for waiting state */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--gold) / 0.18),
+      transparent
+    );
+    transform: translateX(-100%);
+    animation: shimmer-sweep 1.8s var(--ease-premium) infinite;
+  }
+}
+
+@keyframes shimmer-sweep {
+  100% { transform: translateX(100%); }
 }
