@@ -1,13 +1,11 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { useGame } from "@/state/game";
-import { Crown, Check, X, Minus, Plus, Trophy, RotateCcw, Inbox } from "lucide-react";
-import { ChipPill } from "./ChipPill";
+import { Player } from "@/state/game";
+import { Crown, Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { updatePlayerBalance } from "@/services/roomService";
+import { toast } from "@/hooks/use-toast";
 
-export function HostPanelTrigger() {
-  const { state } = useGame();
-  const pendingCount = state.pending.length;
-
+export function HostPanelTrigger({ players = [] }: { players?: Player[] }) {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -17,11 +15,6 @@ export function HostPanelTrigger() {
         >
           <Crown className="h-4 w-4" />
           <span className="text-sm font-semibold tracking-wide">Host</span>
-          {pendingCount > 0 && (
-            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-destructive-foreground">
-              {pendingCount}
-            </span>
-          )}
         </button>
       </SheetTrigger>
       <SheetContent
@@ -35,7 +28,7 @@ export function HostPanelTrigger() {
           <p className="text-sm text-muted-foreground">You control the table.</p>
         </SheetHeader>
 
-        <HostPanelBody />
+        <HostPanelBody players={players} />
       </SheetContent>
     </Sheet>
   );
@@ -52,116 +45,48 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function HostPanelBody() {
-  const { state, actions } = useGame();
-  const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? "—";
+function HostPanelBody({ players }: { players: Player[] }) {
+  const setPlayerBalance = async (playerId: string, balance: number) => {
+    try {
+      await updatePlayerBalance(playerId, balance);
+    } catch (err) {
+      toast({ title: "Could not update chips", description: err instanceof Error ? err.message : "Please try again." });
+    }
+  };
 
   return (
     <div className="pb-10">
-      <SectionLabel>Pending</SectionLabel>
-
-      {state.pending.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface-2/40 py-8 text-muted-foreground">
-          <Inbox className="h-5 w-5" />
-          <p className="text-sm">All caught up</p>
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {state.pending.map((a) => (
-            <li
-              key={a.id}
-              className="animate-slide-up rounded-2xl border border-gold/30 bg-surface-2 p-3 shadow-elevated"
-            >
-              <div className="flex items-center gap-3">
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-pot ring-1 ring-border-strong text-gold font-display">
-                  {playerName(a.playerId).charAt(0)}
-                </div>
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="text-foreground">
-                    <span className="font-semibold">{playerName(a.playerId)}</span> wants to{" "}
-                    <span className="font-semibold capitalize">{a.kind}</span>
-                  </p>
-                  {a.kind !== "fold" && (
-                    <p className="text-[11px] text-muted-foreground tabular font-mono-tabular">
-                      Amount {a.amount.toLocaleString()}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => actions.resolvePending(a.id, false)}
-                    className="grid h-9 w-9 place-items-center rounded-xl border border-destructive/50 text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
-                    aria-label="Reject"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => actions.resolvePending(a.id, true)}
-                    className="grid h-9 w-9 place-items-center rounded-xl bg-success text-success-foreground transition-transform hover:scale-105"
-                    aria-label="Approve"
-                  >
-                    <Check className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
       <SectionLabel>Chips</SectionLabel>
       <ul className="flex flex-col gap-2">
-        {state.players.map((p) => (
-          <li
-            key={p.id}
-            className="flex items-center gap-3 rounded-2xl bg-surface-2 border border-border/70 p-3"
-          >
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-pot ring-1 ring-border-strong text-gold font-display">
-              {p.name.charAt(0)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-foreground truncate">{p.name}</p>
-              <p className="text-[11px] text-muted-foreground font-mono-tabular tabular">
-                {p.chips.toLocaleString()} chips
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <ChipStepper onClick={() => actions.setChips(p.id, p.chips - 100)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" />
-              <ChipStepper onClick={() => actions.setChips(p.id, p.chips - 10)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" small />
-              <ChipStepper onClick={() => actions.setChips(p.id, p.chips + 10)} icon={<Plus className="h-3.5 w-3.5" />} variant="white" small />
-              <ChipStepper onClick={() => actions.setChips(p.id, p.chips + 100)} icon={<Plus className="h-3.5 w-3.5" />} variant="gold" />
-            </div>
+        {players.length === 0 ? (
+          <li className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-4 text-center text-sm text-muted-foreground">
+            Waiting for players...
           </li>
-        ))}
+        ) : (
+          players.map((p) => (
+            <li
+              key={p.id}
+              className="flex items-center gap-3 rounded-2xl bg-surface-2 border border-border/70 p-3"
+            >
+              <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-pot ring-1 ring-border-strong text-gold font-display">
+                {p.name.charAt(0)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-foreground truncate">{p.name}</p>
+                <p className="text-[11px] text-muted-foreground font-mono-tabular tabular">
+                  {p.chips.toLocaleString()} chips
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <ChipStepper onClick={() => setPlayerBalance(p.id, p.chips - 100)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" />
+                <ChipStepper onClick={() => setPlayerBalance(p.id, p.chips - 10)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" small />
+                <ChipStepper onClick={() => setPlayerBalance(p.id, p.chips + 10)} icon={<Plus className="h-3.5 w-3.5" />} variant="white" small />
+                <ChipStepper onClick={() => setPlayerBalance(p.id, p.chips + 100)} icon={<Plus className="h-3.5 w-3.5" />} variant="gold" />
+              </div>
+            </li>
+          ))
+        )}
       </ul>
-
-      <SectionLabel>Round</SectionLabel>
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          onClick={actions.endRound}
-          className="inline-flex items-center justify-center gap-2 rounded-2xl border border-destructive/50 bg-transparent px-4 py-3 text-sm font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
-        >
-          <RotateCcw className="h-4 w-4" /> End Round
-        </button>
-        <details className="rounded-2xl bg-surface-2 border border-border/70 px-4 py-3 group">
-          <summary className="flex items-center justify-between cursor-pointer text-sm font-semibold text-foreground list-none">
-            <span className="inline-flex items-center gap-2"><Trophy className="h-4 w-4 text-gold" /> Award Pot</span>
-            <span className="text-xs text-muted-foreground group-open:rotate-180 transition-transform">▾</span>
-          </summary>
-          <ul className="mt-3 flex flex-col gap-1.5">
-            {state.players.filter((p) => p.status !== "folded").map((p) => (
-              <li key={p.id}>
-                <button
-                  onClick={() => actions.awardPot(p.id)}
-                  className="w-full rounded-xl bg-surface-3 px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-gold/15 hover:text-gold"
-                >
-                  {p.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      </div>
     </div>
   );
 }

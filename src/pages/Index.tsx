@@ -3,17 +3,56 @@ import { Logo } from "@/components/stackora/Logo";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Users, Plus } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useRoom } from "@/hooks/useRoom";
 
 const Index = () => {
   const nav = useNavigate();
   const [code, setCode] = useState("");
+  const { createRoom, joinRoom, loading } = useRoom();
 
-  const join = () => {
-    if (code.trim().length < 4) {
+  const askForName = (fallback: string) => {
+    const name = window.prompt("Enter your name", fallback);
+    if (name === null) return null;
+    return name.trim() || fallback;
+  };
+
+  const create = async () => {
+    const hostName = askForName("Host");
+    if (!hostName) return;
+
+    try {
+      const { room } = await createRoom(hostName);
+      toast({ title: "Room created", description: `Code ${room.code}` });
+      nav(`/lobby?roomId=${room.id}`);
+    } catch (error) {
+      toast({
+        title: "Could not create room",
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    }
+  };
+
+  const join = async () => {
+    const roomCode = code.trim();
+
+    if (roomCode.length !== 6) {
       toast({ title: "Enter a room code", description: "Codes are 6 characters." });
       return;
     }
-    nav("/lobby");
+
+    const playerName = askForName("Player");
+    if (!playerName) return;
+
+    try {
+      const { room } = await joinRoom(roomCode, playerName);
+      toast({ title: "Joined room", description: `Code ${room.code}` });
+      nav(`/lobby?roomId=${room.id}`);
+    } catch (error) {
+      toast({
+        title: "Could not join room",
+        description: error instanceof Error ? error.message : "Please check the code and try again.",
+      });
+    }
   };
 
   return (
@@ -39,7 +78,8 @@ const Index = () => {
 
         <div className="w-full flex flex-col gap-3 animate-fade-in">
           <button
-            onClick={() => nav("/lobby")}
+            onClick={create}
+            disabled={loading}
             className="group h-14 rounded-2xl bg-gradient-raise text-gold-foreground font-bold tracking-wide uppercase text-sm shadow-gold-glow transition-all duration-200 ease-premium hover:brightness-110 hover:-translate-y-0.5 active:scale-[0.98] inline-flex items-center justify-center gap-2"
           >
             <Plus className="h-4 w-4" />
@@ -57,13 +97,14 @@ const Index = () => {
             <Users className="h-5 w-5 text-muted-foreground ml-2" />
             <input
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 8))}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder="ROOM CODE"
               className="flex-1 bg-transparent outline-none font-mono-tabular tabular text-lg tracking-[0.25em] placeholder:text-muted-foreground/60 placeholder:tracking-[0.25em]"
               aria-label="Room code"
             />
             <button
               onClick={join}
+              disabled={loading}
               className="h-11 px-4 rounded-xl bg-surface-3 hover:bg-gold/15 hover:text-gold border border-border-strong text-sm font-semibold tracking-wide uppercase transition-colors"
             >
               Join

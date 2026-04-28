@@ -1,4 +1,3 @@
-/** Mock multiplayer game state — single source of truth driving all screens. */
 import { createContext, useContext } from "react";
 
 export type PlayerStatus = "active" | "active-turn" | "folded" | "all-in";
@@ -13,13 +12,6 @@ export type Player = {
   isYou: boolean;
 };
 
-export type PendingAction = {
-  id: string;
-  playerId: string;
-  kind: "raise" | "call" | "fold";
-  amount: number;
-};
-
 export type GameState = {
   roomCode: string;
   pot: number;
@@ -27,7 +19,6 @@ export type GameState = {
   blinds: { small: number; big: number };
   callAmount: number;
   players: Player[];
-  pending: PendingAction[];
   potBumpKey: number;
 };
 
@@ -37,8 +28,6 @@ export type GameActions = {
   setPlayer: (id: string, patch: Partial<Player>) => void;
   setStatus: (id: string, status: PlayerStatus) => void;
   setChips: (id: string, chips: number) => void;
-  addPending: (a: Omit<PendingAction, "id">) => void;
-  resolvePending: (id: string, approve: boolean) => void;
   awardPot: (winnerId: string) => void;
   endRound: () => void;
   nextTurn: () => void;

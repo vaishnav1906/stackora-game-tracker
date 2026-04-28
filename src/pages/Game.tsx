@@ -6,34 +6,98 @@ import { ActionButtons } from "@/components/stackora/ActionButtons";
 import { HostPanelTrigger } from "@/components/stackora/HostPanel";
 import { useGame } from "@/state/game";
 import { useOrientation } from "@/hooks/use-orientation";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useRoom } from "@/hooks/useRoom";
+import { usePlayers } from "@/hooks/usePlayers";
+import { toGamePlayer } from "@/lib/playerAdapter";
+import { updatePlayerActive, updatePlayerBalance } from "@/services/roomService";
 
 export default function Game() {
-  const { state, actions } = useGame();
+  const { state } = useGame();
   const orientation = useOrientation();
   const nav = useNavigate();
-  const you = state.players.find((p) => p.isYou)!;
-  const [bet, setBet] = useState(state.callAmount * 2);
-  const [waiting, setWaiting] = useState(false);
+  const [searchParams] = useSearchParams();
+  const { currentRoom, currentPlayer } = useRoom();
+  const activeRoomId = searchParams.get("roomId") ?? currentRoom?.id ?? null;
+  const { players: livePlayers, loading, error } = usePlayers(activeRoomId);
+  const players = livePlayers.map(toGamePlayer);
+  const activePlayer = players.find((player) => player.id === currentPlayer?.id) ?? null;
+  const [bet, setBet] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const isHost = Boolean(currentPlayer?.is_host);
 
-  const submit = (kind: "fold" | "call" | "raise", amount: number) => {
-    setWaiting(true);
-    actions.addPending({ playerId: you.id, kind, amount });
-    toast({
-      title: kind === "fold" ? "Fold submitted" : `${kind === "call" ? "Call" : "Raise"} ${amount.toLocaleString()} submitted`,
-      description: "Waiting for host approval.",
-    });
-    // Auto-resolve after a moment for demo polish
-    setTimeout(() => setWaiting(false), 1800);
+  useEffect(() => {
+    if (error) toast({ title: "Could not load players", description: error.message });
+  }, [error]);
+
+  useEffect(() => {
+    if (activePlayer && bet > activePlayer.chips) setBet(activePlayer.chips);
+  }, [activePlayer, bet]);
+
+  const submit = async (kind: "fold" | "call" | "raise", amount: number) => {
+    if (!activePlayer) return;
+
+    try {
+      setSubmitting(true);
+
+      if (kind === "fold") {
+        await updatePlayerActive(activePlayer.id, false);
+        toast({ title: "Folded", description: "Your table status was updated." });
+        return;
+      }
+
+      const cost = Math.min(amount, activePlayer.chips);
+      await updatePlayerBalance(activePlayer.id, activePlayer.chips - cost);
+      toast({ title: kind === "call" ? "Call placed" : "Raise placed", description: `${cost.toLocaleString()} chips committed.` });
+    } catch (err) {
+      toast({ title: "Could not update action", description: err instanceof Error ? err.message : "Please try again." });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const PlayersList = ({ compact = false }: { compact?: boolean }) => (
+    <ul className="flex flex-col gap-2">
+      {players.length === 0 ? (
+        <li className="rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-sm text-muted-foreground">
+          {loading ? "Loading players..." : "Waiting for players..."}
+        </li>
+      ) : (
+        players.map((p) => (
+          <li key={p.id}>
+            <PlayerCard player={p} compact={compact} />
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
+  const Controls = ({ layout }: { layout: "horizontal" | "vertical" }) => {
+    if (!activePlayer) return null;
+
+    return (
+      <>
+        <BetControls value={bet} onChange={setBet} max={activePlayer.chips} />
+        <ActionButtons
+          layout={layout}
+          callAmount={state.callAmount}
+          raiseAmount={bet}
+          waiting={submitting}
+          onFold={() => submit("fold", 0)}
+          onCall={() => submit("call", state.callAmount)}
+          onRaise={() => submit("raise", bet)}
+        />
+      </>
+    );
   };
 
   const Header = (
     <header className="flex items-center justify-between">
       <button
-        onClick={() => nav("/lobby")}
+        onClick={() => nav(activeRoomId ? `/lobby?roomId=${activeRoomId}` : "/lobby")}
         className="grid h-10 w-10 place-items-center rounded-full bg-surface border border-border hover:bg-surface-2 transition-colors"
         aria-label="Back to lobby"
       >
@@ -61,15 +125,11 @@ export default function Game() {
             {/* Players column */}
             <section className="min-h-0 flex flex-col">
               <h2 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground font-semibold mb-2">
-                Players · {state.players.length}
+                Players · {players.length}
               </h2>
-              <ul className="flex-1 overflow-y-auto pr-1 flex flex-col gap-2 scrollbar-thin">
-                {state.players.map((p) => (
-                  <li key={p.id}>
-                    <PlayerCard player={p} compact />
-                  </li>
-                ))}
-              </ul>
+              <div className="flex-1 overflow-y-auto pr-1 scrollbar-thin">
+                <PlayersList compact />
+              </div>
             </section>
 
             {/* Pot center */}
@@ -79,21 +139,12 @@ export default function Game() {
 
             {/* Controls column */}
             <section className="min-h-0 flex flex-col justify-center gap-5">
-              <BetControls value={bet} onChange={setBet} max={you.chips} />
-              <ActionButtons
-                layout="vertical"
-                callAmount={state.callAmount}
-                raiseAmount={bet}
-                waiting={waiting}
-                onFold={() => submit("fold", 0)}
-                onCall={() => submit("call", state.callAmount)}
-                onRaise={() => submit("raise", bet)}
-              />
+              <Controls layout="vertical" />
             </section>
           </div>
         </div>
 
-        <HostPanelTrigger />
+        {isHost && <HostPanelTrigger players={players} />}
       </main>
     );
   }
@@ -110,15 +161,9 @@ export default function Game() {
 
         <section>
           <h2 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground font-semibold mb-2">
-            Players · {state.players.length}
+            Players · {players.length}
           </h2>
-          <ul className="flex flex-col gap-2">
-            {state.players.map((p) => (
-              <li key={p.id}>
-                <PlayerCard player={p} />
-              </li>
-            ))}
-          </ul>
+          <PlayersList />
         </section>
       </div>
 
@@ -126,21 +171,12 @@ export default function Game() {
       <div className="fixed inset-x-0 bottom-0 z-30">
         <div className="mx-auto max-w-xl px-4 pb-4">
           <div className="rounded-3xl glass-surface shadow-elevated p-4 sm:p-5 flex flex-col gap-4">
-            <BetControls value={bet} onChange={setBet} max={you.chips} />
-            <ActionButtons
-              layout="horizontal"
-              callAmount={state.callAmount}
-              raiseAmount={bet}
-              waiting={waiting}
-              onFold={() => submit("fold", 0)}
-              onCall={() => submit("call", state.callAmount)}
-              onRaise={() => submit("raise", bet)}
-            />
+            <Controls layout="horizontal" />
           </div>
         </div>
       </div>
 
-      <HostPanelTrigger />
+      {isHost && <HostPanelTrigger players={players} />}
     </main>
   );
 }

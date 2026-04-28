@@ -29,7 +29,7 @@ export function ActionButtons({
       >
         <Loader2 className="h-4 w-4 animate-spin text-gold" />
         <span className="text-sm font-medium tracking-wide text-foreground/90">
-          Waiting for host…
+          Updating table...
         </span>
       </div>
     );
