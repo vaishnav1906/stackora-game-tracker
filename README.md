@@ -1,212 +1,147 @@
 # Stackora
 
-Stackora is a polished Texas Hold'em companion built for in-person games. It focuses on tracking chips, bets, player state, and the pot without introducing digital cards or changing the flow of a live table.
+**A chip and pot tracker for live Texas Hold'em.** Everyone plays with real cards at a real table. Stackora keeps the
+stacks, the blinds, whose turn it is and the pot, on every phone, in real time.
 
-The current version is a frontend-first multiplayer demo with a premium mobile-first interface, mock table state, and host moderation controls designed to simulate a real game management experience.
+No cards are dealt by the app. A host moderates (like a dealer), players tap fold / check / call / raise from their own
+phone, and the app does the arithmetic: blinds, minimum raises, side pots, split pots.
 
-## Overview
+<p align="center">
+  <img src="docs/screens/table.png" alt="The table: pot, players, dealer and blind badges, and the host's approval badge" width="230">
+  <img src="docs/screens/your-turn.png" alt="Your turn: bet slider, chip shortcuts, fold, call and raise" width="230">
+  <img src="docs/screens/side-pots.png" alt="Showdown with a main pot, a side pot and a returned bet" width="230">
+</p>
 
-Stackora helps a poker table stay organized by giving players and the host a shared interface for:
+## What it does
 
-- Creating or joining a game room
-- Viewing the current table, blinds, round, and total pot
-- Submitting fold, call, and raise actions
-- Adjusting bet sizes with chips, shortcuts, and a slider
-- Reviewing player chip stacks and status at a glance
-- Approving pending player actions from a dedicated host control panel
-- Ending rounds and awarding the pot to a winner
+**Players**
+- Create a table or join with a 6-digit code (your seat is remembered, so a reload or a locked phone doesn't drop you)
+- A live table: pot, blinds, dealer button, whose turn it is, everyone's chips and bets
+- Fold, check, call, or raise with a slider, chip shortcuts and Min / ½ Pot / Pot / All In
+- A log of every action, and standings with each player's profit or loss
 
-The product is intentionally scoped around live play support rather than full online poker gameplay.
+**Host**
+- Sets the buy-in and blinds, then starts the game
+- Approves or rejects each player's action (or switches on auto-approve for a relaxed game)
+- Moves the table along: deal the flop / turn / river, go to showdown, deal the next hand
+- Picks the winner or winners of each pot (split pots and side pots are handled)
+- Acts for a player whose phone died, tops up or reduces stacks between hands, removes players, ends the game
 
-## Key Features
+## How a hand works
 
-### Player Experience
+1. **Blinds** are posted automatically. The dealer button moves each hand. Heads-up follows the real rules (the dealer
+   posts the small blind, acts first before the flop and last after it).
+2. **Betting** goes around the table in turn. A raise is "raise **to**" a total. The minimum raise is the current bet
+   plus the size of the last raise. Short stacks go all-in automatically.
+3. **Approval**: a player's action waits for the host (the host's own actions apply at once). Reject sends it back.
+4. When a betting round is over the host taps **Deal the flop** (then turn, river). If everyone left is all-in, the host
+   can go straight to the showdown.
+5. At **showdown** the host taps the winner of each pot. All-ins create side pots automatically, and a bet nobody
+   matched is returned. Odd chips in a split go to the winner closest to the left of the dealer.
+6. If everyone else folds, the last player takes the pot immediately.
 
-- Clean landing page with room creation and room-code join flow
-- Dedicated lobby screen that displays the room code and player list
-- Adaptive game table layout for portrait and landscape orientations
-- Sticky mobile action dock for quick betting decisions
-- Animated bet amount display and premium visual feedback
-- Clear action states for active turn, folded players, all-in players, and host-approved waiting states
+Rules that are simplified on purpose: any raise, even a short all-in one, lets everyone with chips act again; the host
+decides who wins (the app never judges cards).
 
-### Host Experience
+## Run it
 
-- Floating host trigger available from the game screen
-- Pending action queue for fold, call, and raise requests
-- Approve or reject controls for each player submission
-- Manual chip adjustment controls for every player
-- Round reset control
-- Pot award flow for remaining active players
-
-### Product and UI Notes
-
-- Mobile-first layout with responsive behavior for larger screens
-- Custom visual style built around poker-table textures, glass surfaces, and gold-accent controls
-- Toast notifications for action feedback
-- Reusable UI primitives based on Radix and shadcn-style components
-
-## Screens and Flow
-
-### 1. Home
-
-The `/` route introduces the product, lets a user create a game immediately, or enter a room code to join an existing table.
-
-### 2. Lobby
-
-The `/lobby` route shows the active room code, the connected player list, and a start-game action. In the current demo, the start action is always visible.
-
-### 3. Game Table
-
-The `/game` route displays the active round, blinds, pot, players, betting controls, and host tools. Players submit actions that move into a pending queue until the host approves or rejects them.
-
-## Tech Stack
-
-- React 18
-- TypeScript
-- Vite 5
-- React Router
-- Tailwind CSS
-- Radix UI primitives
-- TanStack Query
-- Vitest
-- Testing Library
-- Lucide React
-
-## Architecture Summary
-
-The app is currently implemented as a client-side demo with a single local source of truth.
-
-- `src/state/GameProvider.tsx` owns the in-memory game state and mutation actions
-- `src/state/game.ts` defines the shared data model and context contract
-- `src/pages` contains route-level screens for home, lobby, game, and not-found handling
-- `src/components/stackora` contains product-specific UI such as the host panel, pot display, player cards, and betting controls
-- `src/components/ui` contains reusable UI building blocks
-
-### State Model
-
-The game state includes:
-
-- Room code
-- Pot total
-- Round number
-- Blind values
-- Call amount
-- Player list
-- Pending action queue
-- Pot animation key
-
-### Interaction Model
-
-Player actions are submitted into a pending queue first. The host panel is responsible for resolving those actions. Approved actions update chips, bets, and the pot; rejected actions are removed from the queue without changing table state.
-
-## Local Development
-
-### Prerequisites
-
-- Node.js 18 or newer
-- npm
-
-### Install
+You need Node 18 or newer.
 
 ```bash
 npm install
 ```
 
-### Start the Development Server
+### Try it with no setup (local server)
 
 ```bash
-npm run dev
+npm run dev:local
 ```
 
-By default, Vite serves the app on `http://localhost:8080`.
+This starts the game server (the exact SQL engine Supabase runs, in-process) and the app together. Open
+http://localhost:8080. Phones on the same Wi-Fi can play too: open the address it prints. State lives in memory, so it
+resets when you stop it. Perfect for development and for a home game with one laptop.
 
-### Build for Production
+### Play from anywhere (Supabase)
+
+1. Create a project at [supabase.com](https://supabase.com) (the free plan is plenty).
+2. In **SQL Editor**, run these two files in order: [`supabase/setup.sql`](supabase/setup.sql), then
+   [`supabase/002_game_engine.sql`](supabase/002_game_engine.sql). Both are safe to run again.
+3. Copy `.env.example` to `.env` and fill in the project URL and anon key (Project Settings, API).
+4. `npm run dev` for development, or `npm run build` and host the `dist` folder anywhere.
+
+**Upgrading from the earlier version of Stackora?** Run `002_game_engine.sql` and deploy this version of the app
+together. The new SQL closes direct access to the tables, so the old app (which wrote to them directly) stops working.
+Existing rooms are kept but reset to an empty lobby.
+
+Realtime updates use Supabase's Realtime broadcast. If it is ever unavailable the app still works: it refreshes every
+few seconds and whenever the phone wakes up.
+
+### Deploy
+
+`npm run build` creates a static site in `dist`. Host it anywhere (Vercel, Netlify, Cloudflare Pages, GitHub Pages) and
+set the same two variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) in the host's settings, because `.env` is
+not uploaded. The app has client-side routes (`/lobby`, `/game`), so the host must serve `index.html` for unknown
+paths; `vercel.json` already does that for Vercel.
+
+Use the **publishable** (anon) key in the app. Never put the `service_role` or secret key in it.
+
+### Housekeeping
+
+Tables are never deleted automatically. To clear tables nobody has touched for a week, run this in the Supabase SQL
+editor (or schedule it with `pg_cron`):
+
+```sql
+select public.purge_stale_rooms(7);
+```
+
+## Security model
+
+- The browser can only call the game functions. The tables themselves are not readable or writable with the public key.
+- Joining a table gives your phone a private token. Every action is checked against it on the server, so nobody can act
+  for another player, approve their own action, or award a pot. Only the host's token can do host things.
+- Room codes are 6 digits, so treat a table as "friends with the code can join", not as a locked vault. Tokens live in
+  the browser's local storage; clearing it forgets your seat (the host can remove the old seat and you rejoin).
+
+## Tests
 
 ```bash
-npm run build
+npm test          # everything below, about 7 seconds
+npm run lint
+npx tsc -p tsconfig.app.json --noEmit
 ```
 
-### Preview the Production Build
+- **The SQL engine** runs inside real Postgres (PGlite, WebAssembly): lobby rules, blinds, turn order, min raises,
+  approval queue, all-ins, side pots, split pots, leaving mid-hand, and **randomised games that check chips are never
+  created or lost**.
+- **The whole app** is rendered against that same engine and a hand is played by clicking: create, join, bet, approve,
+  deal streets, showdown, award, next hand.
+- Helpers (wording, bet maths, error messages for every error the database can raise) and storage have unit tests.
 
-```bash
-npm run preview
-```
-
-## Available Scripts
-
-- `npm run dev` starts the local Vite development server
-- `npm run build` creates a production build
-- `npm run build:dev` builds using development mode
-- `npm run preview` serves the built app locally
-- `npm run lint` runs ESLint across the project
-- `npm run test` runs the Vitest suite once
-- `npm run test:watch` runs Vitest in watch mode
-
-## Project Structure
+## Project structure
 
 ```text
-stackora-game-tracker/
-├── public/
-├── src/
-│   ├── components/
-│   │   ├── stackora/
-│   │   └── ui/
-│   ├── hooks/
-│   ├── lib/
-│   ├── pages/
-│   ├── state/
-│   ├── test/
-│   ├── App.tsx
-│   ├── main.tsx
-│   └── index.css
-├── index.html
-├── package.json
-├── tailwind.config.ts
-├── vite.config.ts
-└── vitest.config.ts
+supabase/
+  setup.sql              base tables
+  002_game_engine.sql    the game: rules, permissions, side pots (PL/pgSQL)
+scripts/
+  dev-backend.mjs        local game server (same SQL, in-process)
+  dev-local.mjs          starts that server plus Vite together
+  lib/engine-db.mjs      loads the SQL into PGlite (used by tests and the local server)
+src/
+  lib/backend.ts         Supabase or local-server connection (one small interface)
+  lib/session.ts         remembers this phone's seat
+  lib/tableRules.ts      wording and bet maths (pure functions)
+  services/gameService.ts typed calls to the game functions
+  hooks/useTable.ts      keeps the table fresh (realtime + polling + wake-up refresh)
+  state/                 table context shared by the screens
+  pages/                 Index (create / join / resume), Lobby, Game
+  components/stackora/   player cards, pot, bet controls, host panel, showdown, table menu
+  test/                  engine, app and unit tests
 ```
 
-## Testing
+## Limitations and ideas
 
-Vitest and Testing Library are configured, and the project includes a baseline example test. The current automated coverage is minimal, so most of the value today comes from manual interaction testing of the table flow.
-
-Recommended next test additions:
-
-- Game state reducer and action behavior
-- Host approval and rejection flows
-- Bet clamping and shortcut logic
-- Route-level rendering for home, lobby, and game screens
-- Orientation-specific UI behavior
-
-## Current Limitations
-
-This repository currently represents a product prototype rather than a complete production multiplayer platform.
-
-- No backend or database integration yet
-- No real-time synchronization between multiple devices
-- No authentication or role enforcement
-- Lobby start behavior is demo-oriented
-- Room code entry is not connected to a real session lookup
-- Test coverage is still very light
-
-## Roadmap Ideas
-
-- Add realtime multiplayer with a backend such as Supabase or WebSockets
-- Persist rooms, players, and hand history
-- Enforce host and player roles server-side
-- Support blind progression and table settings
-- Add reconnect handling for mobile players
-- Expand automated tests around state transitions and core gameplay flows
-
-## Design Goals
-
-Stackora is designed to feel premium, focused, and lightweight at the table:
-
-- Fast to read during live play
-- Touch-friendly on phones
-- Visually distinct from generic admin dashboards
-- Structured around live host moderation rather than hidden background automation
-
-## Status
-
-Stackora is currently a frontend prototype with strong UI direction and a clear gameplay-management model. It is a solid foundation for turning the experience into a real multiplayer table companion.
+- One hand log per table, no long-term history or stats yet.
+- Tournament blind levels (blinds that rise on a timer) are not built; the host can change blinds between hands.
+- No accounts: a table lives as long as the room exists. Old rooms are not cleaned up automatically.
+- Ideas: hand history and stats, rebuy requests from players, spectators, blind timer, sound and haptics for your turn.

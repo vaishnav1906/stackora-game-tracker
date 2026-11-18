@@ -1,117 +1,103 @@
-import { Logo } from "@/components/stackora/Logo";
-import { PotDisplay } from "@/components/stackora/PotDisplay";
-import { PlayerCard } from "@/components/stackora/PlayerCard";
-import { BetControls } from "@/components/stackora/BetControls";
-import { ActionButtons } from "@/components/stackora/ActionButtons";
+import { GameOver } from "@/components/stackora/GameOver";
 import { HostPanelTrigger } from "@/components/stackora/HostPanel";
-import { useGame } from "@/state/game";
-import { useOrientation } from "@/hooks/use-orientation";
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { PlayerCard } from "@/components/stackora/PlayerCard";
+import { PotDisplay } from "@/components/stackora/PotDisplay";
+import { TableActions } from "@/components/stackora/TableActions";
+import { TableMenu } from "@/components/stackora/TableMenu";
 import { toast } from "@/hooks/use-toast";
-import { useRoom } from "@/hooks/useRoom";
-import { usePlayers } from "@/hooks/usePlayers";
-import { toGamePlayer } from "@/lib/playerAdapter";
-import { updatePlayerActive, updatePlayerBalance } from "@/services/roomService";
+import { useOrientation } from "@/hooks/use-orientation";
+import { isBettingStage, seatBadges, stageLabel } from "@/lib/tableRules";
+import { useTableContext } from "@/state/table";
+import { ArrowLeft, WifiOff } from "lucide-react";
+import { CSSProperties, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 export default function Game() {
-  const { state } = useGame();
+  const { session, table, status, error, me, isHost } = useTableContext();
   const orientation = useOrientation();
   const nav = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { currentRoom, currentPlayer } = useRoom();
-  const activeRoomId = searchParams.get("roomId") ?? currentRoom?.id ?? null;
-  const { players: livePlayers, loading, error } = usePlayers(activeRoomId);
-  const players = livePlayers.map(toGamePlayer);
-  const activePlayer = players.find((player) => player.id === currentPlayer?.id) ?? null;
-  const [bet, setBet] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const isHost = Boolean(currentPlayer?.is_host);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockHeight, setDockHeight] = useState(0);
 
   useEffect(() => {
-    if (error) toast({ title: "Could not load players", description: error.message });
-  }, [error]);
+    if (!session) nav("/", { replace: true });
+  }, [session, nav]);
 
   useEffect(() => {
-    if (activePlayer && bet > activePlayer.chips) setBet(activePlayer.chips);
-  }, [activePlayer, bet]);
+    if (table?.room.status === "waiting") nav("/lobby", { replace: true });
+  }, [table?.room.status, nav]);
 
-  const submit = async (kind: "fold" | "call" | "raise", amount: number) => {
-    if (!activePlayer) return;
-
-    try {
-      setSubmitting(true);
-
-      if (kind === "fold") {
-        await updatePlayerActive(activePlayer.id, false);
-        toast({ title: "Folded", description: "Your table status was updated." });
-        return;
-      }
-
-      const cost = Math.min(amount, activePlayer.chips);
-      await updatePlayerBalance(activePlayer.id, activePlayer.chips - cost);
-      toast({ title: kind === "call" ? "Call placed" : "Raise placed", description: `${cost.toLocaleString()} chips committed.` });
-    } catch (err) {
-      toast({ title: "Could not update action", description: err instanceof Error ? err.message : "Please try again." });
-    } finally {
-      setSubmitting(false);
+  // The controls dock floats over the page; keep the content (and the Host button) clear of it.
+  const hasTable = table !== null;
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el) {
+      setDockHeight(0);
+      return;
     }
-  };
+    setDockHeight(el.offsetHeight);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setDockHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [orientation, hasTable]);
+
+  useEffect(() => {
+    if (status === "error" && error) toast({ title: "Could not load the table", description: error.message });
+  }, [status, error]);
+
+  if (!table) {
+    return (
+      <main className="min-h-screen grid place-items-center felt-bg text-sm text-muted-foreground">
+        {status === "error" ? "Can't reach the table. Retrying…" : "Loading the table…"}
+      </main>
+    );
+  }
+
+  if (table.room.status === "ended") return <GameOver />;
+
+  const { game, room, players } = table;
+  const badgesFor = (id: string) => seatBadges(table, players.find((p) => p.id === id)!);
+  const betting = isBettingStage(game.stage);
 
   const PlayersList = ({ compact = false }: { compact?: boolean }) => (
     <ul className="flex flex-col gap-2">
-      {players.length === 0 ? (
-        <li className="rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-sm text-muted-foreground">
-          {loading ? "Loading players..." : "Waiting for players..."}
+      {players.map((p) => (
+        <li key={p.id}>
+          <PlayerCard
+            player={p}
+            compact={compact}
+            isYou={p.id === me?.id}
+            isTurn={betting && !game.street_done && p.id === game.turn_id}
+            badges={badgesFor(p.id)}
+          />
         </li>
-      ) : (
-        players.map((p) => (
-          <li key={p.id}>
-            <PlayerCard player={p} compact={compact} />
-          </li>
-        ))
-      )}
+      ))}
     </ul>
   );
-
-  const Controls = ({ layout }: { layout: "horizontal" | "vertical" }) => {
-    if (!activePlayer) return null;
-
-    return (
-      <>
-        <BetControls value={bet} onChange={setBet} max={activePlayer.chips} />
-        <ActionButtons
-          layout={layout}
-          callAmount={state.callAmount}
-          raiseAmount={bet}
-          waiting={submitting}
-          onFold={() => submit("fold", 0)}
-          onCall={() => submit("call", state.callAmount)}
-          onRaise={() => submit("raise", bet)}
-        />
-      </>
-    );
-  };
 
   const Header = (
     <header className="flex items-center justify-between">
       <button
-        onClick={() => nav(activeRoomId ? `/lobby?roomId=${activeRoomId}` : "/lobby")}
+        onClick={() => nav("/")}
         className="grid h-10 w-10 place-items-center rounded-full bg-surface border border-border hover:bg-surface-2 transition-colors"
-        aria-label="Back to lobby"
+        aria-label="Home"
       >
         <ArrowLeft className="h-4 w-4" />
       </button>
       <div className="text-center">
-        <div className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground font-semibold">
-          Round {state.round}
+        <div className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground font-semibold" data-testid="stage">
+          Hand {game.hand_no} · {stageLabel(game.stage)}
         </div>
         <div className="text-xs font-mono-tabular text-foreground/80 mt-0.5">
-          Blinds {state.blinds.small}/{state.blinds.big}
+          Blinds {room.small_blind}/{room.big_blind}
+          {betting && game.current_bet > 0 && <> · Bet {game.current_bet.toLocaleString()}</>}
         </div>
       </div>
-      <Logo size={28} />
+      <div className="flex items-center gap-2">
+        {status === "error" && <WifiOff className="h-4 w-4 text-destructive" aria-label="Offline" />}
+        <TableMenu />
+      </div>
     </header>
   );
 
@@ -120,9 +106,7 @@ export default function Game() {
       <main className="min-h-screen felt-bg">
         <div className="mx-auto max-w-7xl h-screen flex flex-col px-5 py-4 gap-4">
           {Header}
-
-          <div className="grid grid-cols-[minmax(220px,1fr)_minmax(0,1.6fr)_minmax(260px,1fr)] gap-5 flex-1 min-h-0">
-            {/* Players column */}
+          <div className="grid grid-cols-[minmax(250px,1fr)_minmax(0,1.3fr)_minmax(280px,1fr)] gap-5 flex-1 min-h-0">
             <section className="min-h-0 flex flex-col">
               <h2 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground font-semibold mb-2">
                 Players · {players.length}
@@ -131,34 +115,26 @@ export default function Game() {
                 <PlayersList compact />
               </div>
             </section>
-
-            {/* Pot center */}
             <section className="grid place-items-center min-h-0">
-              <PotDisplay size="xl" />
+              <PotDisplay pot={game.pot} size="xl" />
             </section>
-
-            {/* Controls column */}
-            <section className="min-h-0 flex flex-col justify-center gap-5">
-              <Controls layout="vertical" />
+            <section className="min-h-0 flex flex-col overflow-y-auto">
+              <TableActions layout="vertical" />
             </section>
           </div>
         </div>
-
-        {isHost && <HostPanelTrigger players={players} />}
+        {isHost && <HostPanelTrigger />}
       </main>
     );
   }
 
-  // Portrait
   return (
-    <main className="min-h-screen felt-bg">
-      <div className="mx-auto max-w-xl flex flex-col gap-6 px-5 py-5 pb-32">
+    <main className="min-h-screen felt-bg" style={{ "--dock-h": `${dockHeight}px` } as CSSProperties}>
+      <div className="mx-auto max-w-xl flex flex-col gap-6 px-5 py-5" style={{ paddingBottom: dockHeight + 32 }}>
         {Header}
-
         <section className="mt-2 grid place-items-center">
-          <PotDisplay />
+          <PotDisplay pot={game.pot} />
         </section>
-
         <section>
           <h2 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground font-semibold mb-2">
             Players · {players.length}
@@ -167,16 +143,15 @@ export default function Game() {
         </section>
       </div>
 
-      {/* Sticky controls dock */}
-      <div className="fixed inset-x-0 bottom-0 z-30">
+      <div ref={dockRef} className="fixed inset-x-0 bottom-0 z-30">
         <div className="mx-auto max-w-xl px-4 pb-4">
-          <div className="rounded-3xl glass-surface shadow-elevated p-4 sm:p-5 flex flex-col gap-4">
-            <Controls layout="horizontal" />
+          <div className="max-h-[70vh] overflow-y-auto rounded-3xl glass-surface shadow-elevated p-4 sm:p-5 flex flex-col gap-4">
+            <TableActions layout="horizontal" />
           </div>
         </div>
       </div>
 
-      {isHost && <HostPanelTrigger players={players} />}
+      {isHost && <HostPanelTrigger />}
     </main>
   );
 }

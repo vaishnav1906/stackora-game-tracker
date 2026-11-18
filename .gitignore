@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment files (keep your Supabase keys out of git)
+.env
+.env.*
+!.env.example

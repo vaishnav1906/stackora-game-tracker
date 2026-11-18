@@ -47,6 +47,15 @@ alter table public.players enable row level security;
 alter table public.game_state enable row level security;
 alter table public.actions enable row level security;
 
+-- The "allow all" policies below are the OLD, wide-open setup. They are only applied while the game engine
+-- (002_game_engine.sql) is NOT installed, so re-running this file later can never re-open a locked database.
+do $legacy$
+begin
+  if to_regclass('public.player_secrets') is not null then
+    raise notice 'Game engine detected: leaving the locked-down permissions in place.';
+    return;
+  end if;
+
 drop policy if exists "allow all rooms" on public.rooms;
 create policy "allow all rooms"
   on public.rooms
@@ -80,6 +89,8 @@ grant all on table public.rooms to anon, authenticated;
 grant all on table public.players to anon, authenticated;
 grant all on table public.game_state to anon, authenticated;
 grant all on table public.actions to anon, authenticated;
+end
+$legacy$;
 
 alter table public.rooms replica identity full;
 alter table public.players replica identity full;
@@ -88,7 +99,8 @@ alter table public.actions replica identity full;
 
 do $$
 begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and to_regclass('public.player_secrets') is null then   -- skipped once the game engine is installed
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'rooms'

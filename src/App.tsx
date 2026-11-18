@@ -7,7 +7,7 @@ import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Lobby from "./pages/Lobby.tsx";
 import Game from "./pages/Game.tsx";
-import { GameProvider } from "./state/GameProvider.tsx";
+import { TableProvider } from "./state/TableProvider.tsx";
 
 const queryClient = new QueryClient();
 
@@ -16,7 +16,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <GameProvider>
+      <TableProvider>
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
@@ -26,7 +26,7 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
-      </GameProvider>
+      </TableProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );
