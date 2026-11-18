@@ -93,7 +93,10 @@ export function getBackend(): Backend | null {
   if (backend !== undefined) return backend;
   const localUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+  // "publishable key" is Supabase's newer name for the anon key; Lovable and the dashboard use either spelling
+  const supabaseKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as
+    | string
+    | undefined;
 
   if (localUrl) backend = httpBackend(resolveLocalUrl(localUrl));
   else if (supabaseUrl && supabaseKey) backend = supabaseBackend(supabaseUrl, supabaseKey);

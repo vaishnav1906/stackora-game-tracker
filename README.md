@@ -12,6 +12,8 @@ phone, and the app does the arithmetic: blinds, minimum raises, side pots, split
   <img src="docs/screens/side-pots.png" alt="Showdown with a main pot, a side pot and a returned bet" width="230">
 </p>
 
+**Live:** https://stackora-ruddy.vercel.app (hosted on Vercel, backed by Supabase)
+
 ## What it does
 
 **Players**
