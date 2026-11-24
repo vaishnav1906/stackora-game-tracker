@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /** A clear "reconnecting" strip while this phone can't reach the table. Buttons stay safe: retries are repeat-proof. */
 export function ConnectionBanner() {
-  const { status } = useTableContext();
+  const { status, offline } = useTableContext();
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export function ConnectionBanner() {
     };
   }, []);
 
-  if (online && status !== "error") return null;
+  if (offline || (online && status !== "error")) return null; // an offline table needs no network
   return (
     <div
       role="status"

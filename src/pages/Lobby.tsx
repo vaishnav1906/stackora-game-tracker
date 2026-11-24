@@ -1,4 +1,5 @@
 import { JoinRequests } from "@/components/stackora/JoinRequests";
+import { AddPlayers } from "@/components/stackora/AddPlayers";
 import { Logo } from "@/components/stackora/Logo";
 import { PlayerCard } from "@/components/stackora/PlayerCard";
 import { RoomCode } from "@/components/stackora/RoomCode";
@@ -15,7 +16,8 @@ import { useNavigate } from "react-router-dom";
 
 export default function Lobby() {
   const nav = useNavigate();
-  const { session, table, status, isHost, me, refresh, stand } = useTableContext();
+  const { session, table, status, isHost, me, refresh, stand, offline } =
+    useTableContext();
   const [starting, setStarting] = useState(false);
 
   const room = table?.room;
@@ -31,7 +33,9 @@ export default function Lobby() {
   if (!table || !room || !session) {
     return (
       <main className="min-h-screen grid place-items-center text-sm text-muted-foreground">
-        {status === "error" ? "Can't reach the table. Retrying…" : "Loading the table…"}
+        {status === "error"
+          ? "Can't reach the table. Retrying…"
+          : "Loading the table…"}
       </main>
     );
   }
@@ -46,7 +50,10 @@ export default function Lobby() {
       await refresh();
       nav("/game");
     } catch (err) {
-      toast({ title: "Could not start the game", description: friendlyError(err) });
+      toast({
+        title: "Could not start the game",
+        description: friendlyError(err),
+      });
     } finally {
       setStarting(false);
     }
@@ -65,7 +72,9 @@ export default function Lobby() {
 
   const summary = [
     `Buy-in ${room.base_balance.toLocaleString()}${Number(room.buy_in_price) > 0 ? ` (${formatMoney(room.buy_in_price, room.currency)})` : ""}`,
-    tournament ? `Tournament · starts ${levelText(room.blind_levels[0]) || "—"}` : `Blinds ${room.small_blind}/${room.big_blind}`,
+    tournament
+      ? `Tournament · starts ${levelText(room.blind_levels[0]) || "—"}`
+      : `Blinds ${room.small_blind}/${room.big_blind}`,
     !tournament && room.ante > 0 ? `Ante ${room.ante}` : "",
     !tournament && room.straddle ? "Straddle" : "",
     room.shot_clock > 0 ? `${room.shot_clock}s clock` : "",
@@ -77,7 +86,10 @@ export default function Lobby() {
         <Logo size={40} />
         <Hourglass className="h-8 w-8 text-gold animate-pulse" />
         <h1 className="font-display text-2xl">Waiting for the host</h1>
-        <p className="max-w-xs text-sm text-muted-foreground" data-testid="join-pending">
+        <p
+          className="max-w-xs text-sm text-muted-foreground"
+          data-testid="join-pending"
+        >
           You asked to join table {room.code}. The host will let you in.
         </p>
         <button
@@ -112,22 +124,33 @@ export default function Lobby() {
       </header>
 
       <section className="mt-10 flex flex-col items-center">
-        <RoomCode code={room.code} />
+        {!offline && <RoomCode code={room.code} />}
         <p className="mt-4 text-sm text-muted-foreground">
-          {players.length < 2 ? "Share the code. Waiting for players" : "Ready when you are"}
-          <span className="inline-block animate-pulse">…</span>
+          {offline
+            ? players.length < 2
+              ? "Offline table: add everyone playing"
+              : "Ready when you are"
+            : players.length < 2
+              ? "Share the code. Waiting for players"
+              : "Ready when you are"}
+          {!offline && <span className="inline-block animate-pulse">…</span>}
         </p>
-        {room.pin && isHost && <p className="mt-1 text-xs text-muted-foreground">PIN {room.pin}</p>}
+        {room.pin && isHost && (
+          <p className="mt-1 text-xs text-muted-foreground">PIN {room.pin}</p>
+        )}
       </section>
 
-      {isHost && <JoinRequests table={table} />}
+      {isHost && !offline && <JoinRequests table={table} />}
+      {offline && isHost && <AddPlayers table={table} />}
 
       <section className="mt-8 flex-1">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground font-semibold">
             Players · {players.length}
           </h2>
-          <span className="text-[11px] text-muted-foreground font-mono-tabular">{summary.join(" · ")}</span>
+          <span className="text-[11px] text-muted-foreground font-mono-tabular">
+            {summary.join(" · ")}
+          </span>
         </div>
         <ul className="flex flex-col gap-2">
           {players.map((p) => (
@@ -136,7 +159,11 @@ export default function Lobby() {
             </li>
           ))}
         </ul>
-        {!isHost && <p className="mt-3 text-xs text-muted-foreground">{approvalSummary(room).replace("You approve", "The host approves")}</p>}
+        {!isHost && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            {approvalSummary(room).replace("You approve", "The host approves")}
+          </p>
+        )}
       </section>
 
       {isHost && (
@@ -156,7 +183,11 @@ export default function Lobby() {
           className="mt-8 h-14 rounded-2xl bg-gradient-raise text-gold-foreground font-bold tracking-wide uppercase text-sm shadow-gold-glow transition-all duration-200 ease-premium hover:brightness-110 hover:-translate-y-0.5 active:scale-[0.98] inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
         >
           <Play className="h-4 w-4" />
-          {players.length < 2 ? "Waiting for players" : tournament ? "Start the tournament" : "Start Game"}
+          {players.length < 2
+            ? "Waiting for players"
+            : tournament
+              ? "Start the tournament"
+              : "Start Game"}
         </button>
       ) : (
         <p className="mt-8 rounded-2xl border border-dashed border-border bg-surface/70 p-4 text-center text-sm text-muted-foreground">

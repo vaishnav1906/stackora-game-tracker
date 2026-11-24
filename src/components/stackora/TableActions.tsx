@@ -89,7 +89,8 @@ export function RebuyAsk({ table, me, allowTopUp = false }: { table: Snapshot; m
 
 /** Whatever this player can do right now: bet, wait, or (for the host) move the table along. */
 export function TableActions({ layout }: { layout: "horizontal" | "vertical" }) {
-  const { session, table, me, isHost, isMyTurn, myPending, refresh, clockOffset } = useTableContext();
+  const { session, table, me, isHost, isMyTurn, myPending, refresh, clockOffset, offline, actingSession, actingPlayer } =
+    useTableContext();
   const [raiseTo, setRaiseTo] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -123,7 +124,7 @@ export function TableActions({ layout }: { layout: "horizontal" | "vertical" }) 
 
   const act = (type: ActionType, amount: number) =>
     guard("Could not send your action", async () => {
-      const res = await api.submitAction(session, type, amount);
+      const res = await api.submitAction(actingSession ?? session, type, amount);
       if (res.status === "pending") toast({ title: "Sent to the host", description: "Waiting for approval." });
     });
 
@@ -196,9 +197,15 @@ export function TableActions({ layout }: { layout: "horizontal" | "vertical" }) 
     );
   }
 
-  if (isMyTurn && turn && me.status === "active") {
+  const actor = actingPlayer ?? me;
+  if (isMyTurn && turn && actor.status === "active") {
     return (
       <div className={side ? "flex max-h-full min-h-0 flex-1 flex-col gap-3" : "contents"}>
+        {offline && (
+          <p className="text-center text-sm" data-testid="offline-turn">
+            <b className="gold-text text-base">{actor.name}</b> <span className="text-muted-foreground">to act · pass them the device</span>
+          </p>
+        )}
         {clock}
         {!myPending && turn.can_raise && (
           <div className={side ? "min-h-0 flex-1 overflow-y-auto pr-1" : "contents"}>
@@ -227,7 +234,7 @@ export function TableActions({ layout }: { layout: "horizontal" | "vertical" }) 
           pending={myPending}
           busy={busy}
           onAction={act}
-          onCancel={() => guard("Could not cancel", () => api.cancelAction(session))}
+          onCancel={() => guard("Could not cancel", () => api.cancelAction(actingSession ?? session))}
         />
       </div>
     );

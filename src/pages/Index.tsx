@@ -1,4 +1,6 @@
 import { InstallApp } from "@/components/stackora/InstallApp";
+import { OfflineMode } from "@/components/stackora/OfflineMode";
+import { isOfflineMode } from "@/lib/offline";
 import { Logo } from "@/components/stackora/Logo";
 import { toast } from "@/hooks/use-toast";
 import { getBackend } from "@/lib/backend";
@@ -7,7 +9,15 @@ import { friendlyError } from "@/lib/tableRules";
 import * as api from "@/services/gameService";
 import { useTableContext } from "@/state/table";
 import { BackendError } from "@/lib/backend";
-import { ArrowRight, KeyRound, Monitor, Play, Plus, Trophy, Users } from "lucide-react";
+import {
+  ArrowRight,
+  KeyRound,
+  Monitor,
+  Play,
+  Plus,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -20,6 +30,7 @@ const Index = () => {
   const [needPin, setNeedPin] = useState(false);
   const [busy, setBusy] = useState(false);
   const configured = getBackend() !== null;
+  const offline = isOfflineMode();
 
   const run = async (title: string, action: () => Promise<void>) => {
     setBusy(true);
@@ -37,7 +48,16 @@ const Index = () => {
       saveName(name.trim());
       const seat = await api.createRoom(name.trim() || "Host");
       sit(seat);
-      toast({ title: "Room created", description: `Code ${seat.code}` });
+      // offline, one device runs the table: there's nobody else to approve
+      if (offline) await api.updateSettings(seat, { requireApproval: false });
+      toast(
+        offline
+          ? {
+              title: "Offline table ready",
+              description: "Add everyone playing.",
+            }
+          : { title: "Room created", description: `Code ${seat.code}` },
+      );
       nav("/lobby");
     });
 
@@ -50,19 +70,28 @@ const Index = () => {
     return run("Could not join", async () => {
       saveName(name.trim());
       try {
-        const seat = await api.joinRoom(roomCode, name.trim() || "Player", pin.trim());
+        const seat = await api.joinRoom(
+          roomCode,
+          name.trim() || "Player",
+          pin.trim(),
+        );
         sit(seat);
         toast({ title: "Joined room", description: `Code ${seat.code}` });
         nav("/lobby");
       } catch (err) {
         // a private table: ask for the PIN right here instead of failing
-        if (err instanceof BackendError && (err.code === "pin_required" || err.code === "wrong_pin")) setNeedPin(true);
+        if (
+          err instanceof BackendError &&
+          (err.code === "pin_required" || err.code === "wrong_pin")
+        )
+          setNeedPin(true);
         throw err;
       }
     });
   };
 
-  const resume = () => nav(table?.room.status === "waiting" ? "/lobby" : "/game");
+  const resume = () =>
+    nav(table?.room.status === "waiting" ? "/lobby" : "/game");
 
   return (
     <main className="min-h-screen flex flex-col items-center justify-between px-6 py-10 sm:py-16">
@@ -85,13 +114,20 @@ const Index = () => {
         </div>
 
         {!configured && (
-          <div className="w-full rounded-2xl border border-gold/40 bg-surface p-4 text-sm" data-testid="not-configured">
-            <p className="font-semibold text-gold">Stackora isn&apos;t connected to a server yet</p>
+          <div
+            className="w-full rounded-2xl border border-gold/40 bg-surface p-4 text-sm"
+            data-testid="not-configured"
+          >
+            <p className="font-semibold text-gold">
+              Stackora isn&apos;t connected to a server yet
+            </p>
             <p className="mt-1 text-muted-foreground">
-              Add <code className="font-mono-tabular">VITE_SUPABASE_URL</code> and{" "}
-              <code className="font-mono-tabular">VITE_SUPABASE_ANON_KEY</code> to a <code>.env</code> file, or run{" "}
-              <code className="font-mono-tabular">npm run dev:local</code> to play without Supabase. The README has the
-              steps.
+              Add <code className="font-mono-tabular">VITE_SUPABASE_URL</code>{" "}
+              and{" "}
+              <code className="font-mono-tabular">VITE_SUPABASE_ANON_KEY</code>{" "}
+              to a <code>.env</code> file, or run{" "}
+              <code className="font-mono-tabular">npm run dev:local</code> to
+              play without Supabase. The README has the steps.
             </p>
           </div>
         )}
@@ -104,7 +140,9 @@ const Index = () => {
           >
             <span className="flex items-center justify-between gap-3">
               <span>
-                <span className="block text-[10px] uppercase tracking-[0.28em] text-gold font-semibold">Your table</span>
+                <span className="block text-[10px] uppercase tracking-[0.28em] text-gold font-semibold">
+                  Your table
+                </span>
                 <span className="mt-1 block font-semibold">
                   Room {table.room.code} · you&apos;re {session.name}
                 </span>
@@ -123,14 +161,19 @@ const Index = () => {
           </button>
         )}
         {session && status === "ready" && (
-          <button onClick={stand} className="-mt-5 text-xs text-muted-foreground underline underline-offset-4">
+          <button
+            onClick={stand}
+            className="-mt-5 text-xs text-muted-foreground underline underline-offset-4"
+          >
             Forget this table on this device
           </button>
         )}
 
         <div className="w-full flex flex-col gap-3 animate-fade-in">
           <label className="block">
-            <span className="mb-1 block text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Your name</span>
+            <span className="mb-1 block text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
+              Your name
+            </span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value.slice(0, 20))}
@@ -151,47 +194,59 @@ const Index = () => {
             <ArrowRight className="h-4 w-4 opacity-70 transition-transform group-hover:translate-x-0.5" />
           </button>
 
-          <div className="relative flex items-center gap-2">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">or join</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
+          {!offline && (
+            <>
+              <div className="relative flex items-center gap-2">
+                <span className="h-px flex-1 bg-border" />
+                <span className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+                  or join
+                </span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
 
-          <div className="rounded-2xl border border-border bg-surface p-2 flex items-center gap-2 focus-within:border-gold/60 transition-colors">
-            <Users className="h-5 w-5 text-muted-foreground ml-2" />
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              onKeyDown={(e) => e.key === "Enter" && void join()}
-              placeholder="ROOM CODE"
-              inputMode="numeric"
-              className="flex-1 min-w-0 bg-transparent outline-none font-mono-tabular tabular text-lg tracking-[0.25em] placeholder:text-muted-foreground/60 placeholder:tracking-[0.25em]"
-              aria-label="Room code"
-            />
-            <button
-              onClick={join}
-              disabled={busy || !configured}
-              className="h-11 px-4 rounded-xl bg-surface-3 hover:bg-gold/15 hover:text-gold border border-border-strong text-sm font-semibold tracking-wide uppercase transition-colors disabled:opacity-40"
-            >
-              Join
-            </button>
-          </div>
-          {needPin && (
-            <div className="rounded-2xl border border-gold/40 bg-surface p-2 flex items-center gap-2 focus-within:border-gold/60 transition-colors">
-              <KeyRound className="h-5 w-5 text-gold ml-2" />
-              <input
-                value={pin}
-                autoFocus
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                onKeyDown={(e) => e.key === "Enter" && void join()}
-                placeholder="TABLE PIN"
-                inputMode="numeric"
-                aria-label="Table PIN"
-                className="flex-1 min-w-0 bg-transparent outline-none font-mono-tabular tabular text-lg tracking-[0.25em] placeholder:text-muted-foreground/60 placeholder:tracking-[0.2em]"
-              />
-            </div>
+              <div className="rounded-2xl border border-border bg-surface p-2 flex items-center gap-2 focus-within:border-gold/60 transition-colors">
+                <Users className="h-5 w-5 text-muted-foreground ml-2" />
+                <input
+                  value={code}
+                  onChange={(e) =>
+                    setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  onKeyDown={(e) => e.key === "Enter" && void join()}
+                  placeholder="ROOM CODE"
+                  inputMode="numeric"
+                  className="flex-1 min-w-0 bg-transparent outline-none font-mono-tabular tabular text-lg tracking-[0.25em] placeholder:text-muted-foreground/60 placeholder:tracking-[0.25em]"
+                  aria-label="Room code"
+                />
+                <button
+                  onClick={join}
+                  disabled={busy || !configured}
+                  className="h-11 px-4 rounded-xl bg-surface-3 hover:bg-gold/15 hover:text-gold border border-border-strong text-sm font-semibold tracking-wide uppercase transition-colors disabled:opacity-40"
+                >
+                  Join
+                </button>
+              </div>
+              {needPin && (
+                <div className="rounded-2xl border border-gold/40 bg-surface p-2 flex items-center gap-2 focus-within:border-gold/60 transition-colors">
+                  <KeyRound className="h-5 w-5 text-gold ml-2" />
+                  <input
+                    value={pin}
+                    autoFocus
+                    onChange={(e) =>
+                      setPin(e.target.value.replace(/\D/g, "").slice(0, 8))
+                    }
+                    onKeyDown={(e) => e.key === "Enter" && void join()}
+                    placeholder="TABLE PIN"
+                    inputMode="numeric"
+                    aria-label="Table PIN"
+                    className="flex-1 min-w-0 bg-transparent outline-none font-mono-tabular tabular text-lg tracking-[0.25em] placeholder:text-muted-foreground/60 placeholder:tracking-[0.2em]"
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
+
+        <OfflineMode />
 
         <nav className="flex w-full flex-wrap justify-center gap-2 text-xs">
           <Link
@@ -210,7 +265,9 @@ const Index = () => {
         <InstallApp />
       </section>
 
-      <footer className="text-center text-xs text-muted-foreground/60">Stackora · Premium poker chip tracker</footer>
+      <footer className="text-center text-xs text-muted-foreground/60">
+        Stackora · Premium poker chip tracker
+      </footer>
     </main>
   );
 };

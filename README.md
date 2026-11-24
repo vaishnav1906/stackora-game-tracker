@@ -66,6 +66,18 @@ The APK is signed with this computer's Android debug key. For the Play Store, cr
 fingerprint to `assetlinks.json`. If the site moves to another address, change `host` in `android/twa-manifest.json`
 and `android/app/build.gradle` and rebuild.
 
+## Offline table (no internet)
+
+No signal at the venue? On the home screen, tap **Play offline on this device** while you still have internet
+(it saves about 5 MB once). From then on one phone or tablet runs the whole table with no network at all: the same
+game engine (the SQL in `supabase/`) runs inside the browser in [PGlite](https://pglite.dev) (Postgres compiled to
+WebAssembly), and games are saved on the device, so closing the app loses nothing. The host adds everyone by name,
+then the device shows whose turn it is: pass it to them. Everything else works the same (blinds, side pots, undo,
+rebuys, settle-up, tournaments, export). **Back to online play** switches the device back.
+
+Everyone on their own phone without internet is possible too, with a laptop: `npm run dev:local` on any Wi-Fi (a
+router or a phone hotspot with mobile data off), and phones open the address it prints.
+
 ## How a hand works
 
 1. **Blinds and antes** are posted automatically (and a straddle, if the table uses one). The dealer button moves each hand. Heads-up follows the real rules (the dealer

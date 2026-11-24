@@ -1,13 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
+import { createLocalBackend } from "@/lib/localBackend";
+import { isOfflineMode } from "@/lib/offline";
 
 /**
  * The app talks to one of two backends through this small interface:
  *  - Supabase (production): RPC calls plus a Realtime broadcast channel per room.
  *  - A local HTTP server (`npm run dev:local`): the same SQL engine running in-process, for development and
  *    for playing on a home network without a Supabase project.
+ *  - The offline table: the same SQL engine inside this device's browser (see localBackend.ts).
  */
 export type Backend = {
-  kind: "supabase" | "http";
+  kind: "supabase" | "http" | "local";
   rpc: <T = unknown>(name: string, args?: Record<string, unknown>) => Promise<T>;
   /** Calls `onChange` whenever the room changes. Returns an unsubscribe function. */
   subscribe: (roomId: string, onChange: () => void) => () => void;
@@ -95,6 +98,10 @@ let backend: Backend | null | undefined;
 /** The configured backend, or null when neither Supabase nor a local server is configured. */
 export function getBackend(): Backend | null {
   if (backend !== undefined) return backend;
+  if (isOfflineMode()) {
+    backend = createLocalBackend({ dataDir: "idb://stackora-offline" });
+    return backend;
+  }
   const localUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   // "publishable key" is Supabase's newer name for the anon key; Lovable and the dashboard use either spelling
@@ -106,6 +113,11 @@ export function getBackend(): Backend | null {
   else if (supabaseUrl && supabaseKey) backend = supabaseBackend(supabaseUrl, supabaseKey);
   else backend = null;
   return backend;
+}
+
+/** Pick the backend again on next use (after switching offline mode on or off). */
+export function resetBackend() {
+  backend = undefined;
 }
 
 /** For tests: swap in a fake backend (or null to simulate a missing configuration). */

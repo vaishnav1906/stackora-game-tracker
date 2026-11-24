@@ -1,4 +1,11 @@
-import { Group, NumberField, Segmented, SmallButton, TextField, ToggleRow } from "@/components/stackora/FormBits";
+import {
+  Group,
+  NumberField,
+  Segmented,
+  SmallButton,
+  TextField,
+  ToggleRow,
+} from "@/components/stackora/FormBits";
 import { LevelsEditor } from "@/components/stackora/LevelsEditor";
 import { toast } from "@/hooks/use-toast";
 import { parsePayouts } from "@/lib/levels";
@@ -49,7 +56,7 @@ const fromRoom = (room: Snapshot["room"]): Draft => ({
  * game type are fixed (the ledger depends on them).
  */
 export function TableSettings({ table }: { table: Snapshot }) {
-  const { session, refresh } = useTableContext();
+  const { session, refresh, offline } = useTableContext();
   const { room } = table;
   const inLobby = room.status === "waiting";
   const tournament = room.mode === "tournament";
@@ -74,7 +81,10 @@ export function TableSettings({ table }: { table: Snapshot }) {
     });
   }, [saved]);
 
-  const field = (key: keyof Draft) => ({ value: draft[key], onChange: (v: string) => setDraft((d) => ({ ...d, [key]: v })) });
+  const field = (key: keyof Draft) => ({
+    value: draft[key],
+    onChange: (v: string) => setDraft((d) => ({ ...d, [key]: v })),
+  });
   const changed = (key: keyof Draft) => draft[key] !== saved[key];
   const dirty = (Object.keys(draft) as (keyof Draft)[]).some(changed);
 
@@ -94,12 +104,17 @@ export function TableSettings({ table }: { table: Snapshot }) {
   };
 
   const save = async () => {
-    const n = (key: keyof Draft) => (changed(key) ? Number(draft[key] || 0) : undefined);
+    const n = (key: keyof Draft) =>
+      changed(key) ? Number(draft[key] || 0) : undefined;
     let payouts: number[] | undefined;
     if (changed("payouts")) {
       const parsed = parsePayouts(draft.payouts);
       if (!parsed) {
-        toast({ title: "Check the payouts", description: "Percentages separated by commas, adding up to 100 (e.g. 50, 30, 20)." });
+        toast({
+          title: "Check the payouts",
+          description:
+            "Percentages separated by commas, adding up to 100 (e.g. 50, 30, 20).",
+        });
         return;
       }
       payouts = parsed;
@@ -128,10 +143,16 @@ export function TableSettings({ table }: { table: Snapshot }) {
       const club = await api.createClub(newClub);
       setNewClub("");
       if (await apply("Could not link the club", { clubCode: club.code })) {
-        toast({ title: `Club "${club.name}" created`, description: `Its code is ${club.code}. Use it for every game night.` });
+        toast({
+          title: `Club "${club.name}" created`,
+          description: `Its code is ${club.code}. Use it for every game night.`,
+        });
       }
     } catch (err) {
-      toast({ title: "Could not create the club", description: friendlyError(err) });
+      toast({
+        title: "Could not create the club",
+        description: friendlyError(err),
+      });
     }
   };
 
@@ -147,15 +168,26 @@ export function TableSettings({ table }: { table: Snapshot }) {
             { value: "cash", label: "Cash game" },
             { value: "tournament", label: "Tournament" },
           ]}
-          onChange={(mode) => void apply("Could not change the game type", { mode })}
+          onChange={(mode) =>
+            void apply("Could not change the game type", { mode })
+          }
           disabled={busy}
         />
       )}
 
       <Group title="Chips and money" icon={<Coins className="h-3.5 w-3.5" />}>
         <div className="grid grid-cols-[1fr_1fr_4.5rem] gap-2">
-          <NumberField label="Buy-in chips" {...field("buyIn")} disabled={!inLobby} />
-          <NumberField label="Price" {...field("price")} decimals disabled={!inLobby} />
+          <NumberField
+            label="Buy-in chips"
+            {...field("buyIn")}
+            disabled={!inLobby}
+          />
+          <NumberField
+            label="Price"
+            {...field("price")}
+            decimals
+            disabled={!inLobby}
+          />
           <TextField label="Currency" {...field("currency")} maxLength={4} />
         </div>
         <p className="text-[11px] text-muted-foreground">
@@ -174,20 +206,31 @@ export function TableSettings({ table }: { table: Snapshot }) {
             title="Rebuys"
             detail="Players can ask for more chips between hands."
             checked={room.allow_rebuys}
-            onChange={(on) => void apply("Could not change rebuys", { allowRebuys: on })}
+            onChange={(on) =>
+              void apply("Could not change rebuys", { allowRebuys: on })
+            }
             disabled={busy}
           />
         )}
       </Group>
 
       {tournament ? (
-        <Group title="Blind levels and payouts" icon={<Trophy className="h-3.5 w-3.5" />}>
+        <Group
+          title="Blind levels and payouts"
+          icon={<Trophy className="h-3.5 w-3.5" />}
+        >
           <LevelsEditor
             levels={room.blind_levels}
             busy={busy}
-            onSave={(blindLevels) => apply("Could not save the levels", { blindLevels })}
+            onSave={(blindLevels) =>
+              apply("Could not save the levels", { blindLevels })
+            }
           />
-          <TextField label="Payouts (%)" {...field("payouts")} placeholder="50, 30, 20" />
+          <TextField
+            label="Payouts (%)"
+            {...field("payouts")}
+            placeholder="50, 30, 20"
+          />
         </Group>
       ) : (
         <Group title="Blinds" icon={<Coins className="h-3.5 w-3.5" />}>
@@ -200,52 +243,91 @@ export function TableSettings({ table }: { table: Snapshot }) {
             title="Straddle"
             detail="The player after the big blind posts double the big blind and acts last before the flop."
             checked={room.straddle}
-            onChange={(on) => void apply("Could not change the straddle", { straddle: on })}
+            onChange={(on) =>
+              void apply("Could not change the straddle", { straddle: on })
+            }
             disabled={busy}
           />
-          {!inLobby && <p className="text-[11px] text-muted-foreground">Blind changes apply from the next hand.</p>}
+          {!inLobby && (
+            <p className="text-[11px] text-muted-foreground">
+              Blind changes apply from the next hand.
+            </p>
+          )}
         </Group>
       )}
 
-      <Group title="Approvals" icon={<Gavel className="h-3.5 w-3.5" />}>
-        <ToggleRow
-          title="Approve bets and raises"
-          detail="Checks, calls and folds always apply straight away."
-          checked={room.require_approval}
-          onChange={(on) => void apply("Could not change the setting", { requireApproval: on })}
-          disabled={busy}
-        />
-        {room.require_approval && (
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField
-              label="Only bets from"
-              {...field("threshold")}
-              suffix="chips"
-              hint="0: every bet and raise waits for you."
-            />
-            <NumberField label="Auto-approve after" {...field("timeout")} suffix="s" hint="0: wait for you." />
-          </div>
-        )}
-      </Group>
+      {!offline && (
+        <Group title="Approvals" icon={<Gavel className="h-3.5 w-3.5" />}>
+          <ToggleRow
+            title="Approve bets and raises"
+            detail="Checks, calls and folds always apply straight away."
+            checked={room.require_approval}
+            onChange={(on) =>
+              void apply("Could not change the setting", {
+                requireApproval: on,
+              })
+            }
+            disabled={busy}
+          />
+          {room.require_approval && (
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField
+                label="Only bets from"
+                {...field("threshold")}
+                suffix="chips"
+                hint="0: every bet and raise waits for you."
+              />
+              <NumberField
+                label="Auto-approve after"
+                {...field("timeout")}
+                suffix="s"
+                hint="0: wait for you."
+              />
+            </div>
+          )}
+        </Group>
+      )}
 
       <Group title="Shot clock" icon={<Clock className="h-3.5 w-3.5" />}>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField label="Per decision" {...field("shotClock")} suffix="s" hint="0: no clock." />
-          <NumberField label="Time bank" {...field("timeBank")} suffix="s" hint="Extra time per player, for the whole game." />
+          <NumberField
+            label="Per decision"
+            {...field("shotClock")}
+            suffix="s"
+            hint="0: no clock."
+          />
+          <NumberField
+            label="Time bank"
+            {...field("timeBank")}
+            suffix="s"
+            hint="Extra time per player, for the whole game."
+          />
         </div>
-        <p className="text-[11px] text-muted-foreground">When time runs out the player checks if they can, otherwise folds.</p>
+        <p className="text-[11px] text-muted-foreground">
+          When time runs out the player checks if they can, otherwise folds.
+        </p>
       </Group>
 
-      <Group title="Privacy" icon={<Lock className="h-3.5 w-3.5" />}>
-        <TextField label="Table PIN" {...field("pin")} placeholder="None" maxLength={8} inputMode="numeric" />
-        <ToggleRow
-          title="Let players in yourself"
-          detail="New players wait until you accept them."
-          checked={room.join_approval}
-          onChange={(on) => void apply("Could not change the setting", { joinApproval: on })}
-          disabled={busy}
-        />
-      </Group>
+      {!offline && (
+        <Group title="Privacy" icon={<Lock className="h-3.5 w-3.5" />}>
+          <TextField
+            label="Table PIN"
+            {...field("pin")}
+            placeholder="None"
+            maxLength={8}
+            inputMode="numeric"
+          />
+          <ToggleRow
+            title="Let players in yourself"
+            detail="New players wait until you accept them."
+            checked={room.join_approval}
+            onChange={(on) =>
+              void apply("Could not change the setting", { joinApproval: on })
+            }
+            disabled={busy}
+          />
+        </Group>
+      )}
 
       <Group title="Club" icon={<Users className="h-3.5 w-3.5" />}>
         <p className="text-[11px] text-muted-foreground">
@@ -253,20 +335,38 @@ export function TableSettings({ table }: { table: Snapshot }) {
             ? `Results are saved to ${room.club.name}'s leaderboard.`
             : "Link a club to keep a leaderboard for your regular group."}
         </p>
-        <TextField label="Club code" {...field("club")} placeholder="e.g. K7Q2MD" maxLength={8} />
+        <TextField
+          label="Club code"
+          {...field("club")}
+          placeholder="e.g. K7Q2MD"
+          maxLength={8}
+        />
         {!room.club && (
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <TextField label="Or start a new club" value={newClub} onChange={setNewClub} placeholder="Club name" maxLength={40} />
+              <TextField
+                label="Or start a new club"
+                value={newClub}
+                onChange={setNewClub}
+                placeholder="Club name"
+                maxLength={40}
+              />
             </div>
-            <SmallButton onClick={() => void makeClub()} disabled={!newClub.trim() || busy}>
+            <SmallButton
+              onClick={() => void makeClub()}
+              disabled={!newClub.trim() || busy}
+            >
               Create
             </SmallButton>
           </div>
         )}
       </Group>
 
-      <SmallButton tone="gold" onClick={() => void save()} disabled={!dirty || busy}>
+      <SmallButton
+        tone="gold"
+        onClick={() => void save()}
+        disabled={!dirty || busy}
+      >
         {busy ? "Saving…" : "Save settings"}
       </SmallButton>
     </div>

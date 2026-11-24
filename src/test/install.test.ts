@@ -37,7 +37,8 @@ describe("app files", () => {
 
   it("the service worker never caches game data", () => {
     const sw = readFileSync("public/sw.js", "utf8");
-    expect(sw).toContain("url.origin !== self.location.origin"); // Supabase is another origin: always the network
+    expect(sw).toContain("if (url.origin !== self.location.origin) return;"); // Supabase is another origin: always the network
+    expect(sw).not.toMatch(/supabase.co/i); // no game-data address is ever cached
     expect(sw).toContain('req.method !== "GET"');
   });
 });
