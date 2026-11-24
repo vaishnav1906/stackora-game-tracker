@@ -26,8 +26,12 @@ export class BackendError extends Error {
 
 const CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
 
+// what browsers say when the request never reached the server (Chrome, Firefox, Safari)
+const NETWORK_PATTERN = /failed to fetch|networkerror|load failed|network request failed|fetch failed/i;
+
 export function toBackendError(message: string | undefined): BackendError {
   const text = (message ?? "").trim() || "request_failed";
+  if (NETWORK_PATTERN.test(text)) return new BackendError("network_error", text);
   return new BackendError(CODE_PATTERN.test(text) ? text : "request_failed", text);
 }
 

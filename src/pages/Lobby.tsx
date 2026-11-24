@@ -1,37 +1,21 @@
+import { JoinRequests } from "@/components/stackora/JoinRequests";
 import { Logo } from "@/components/stackora/Logo";
 import { PlayerCard } from "@/components/stackora/PlayerCard";
 import { RoomCode } from "@/components/stackora/RoomCode";
-import { Switch } from "@/components/ui/switch";
+import { TableSettings } from "@/components/stackora/TableSettings";
 import { toast } from "@/hooks/use-toast";
-import { friendlyError } from "@/lib/tableRules";
+import { levelText } from "@/lib/levels";
+import { formatMoney } from "@/lib/settle";
+import { approvalSummary, friendlyError, seated } from "@/lib/tableRules";
 import * as api from "@/services/gameService";
 import { useTableContext } from "@/state/table";
-import { ArrowLeft, LogOut, Play, Settings } from "lucide-react";
+import { ArrowLeft, Hourglass, LogOut, Play, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
-        inputMode="numeric"
-        aria-label={label}
-        className="h-11 w-full rounded-xl border border-border-strong bg-surface-2 px-3 font-mono-tabular text-sm outline-none focus:border-gold/60"
-      />
-    </label>
-  );
-}
 
 export default function Lobby() {
   const nav = useNavigate();
   const { session, table, status, isHost, me, refresh, stand } = useTableContext();
-  const [buyIn, setBuyIn] = useState("");
-  const [small, setSmall] = useState("");
-  const [big, setBig] = useState("");
-  const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const room = table?.room;
@@ -44,13 +28,6 @@ export default function Lobby() {
     if (room && room.status !== "waiting") nav("/game", { replace: true });
   }, [room, nav]);
 
-  useEffect(() => {
-    if (!room) return;
-    setBuyIn(String(room.base_balance));
-    setSmall(String(room.small_blind));
-    setBig(String(room.big_blind));
-  }, [room?.base_balance, room?.small_blind, room?.big_blind]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!table || !room || !session) {
     return (
       <main className="min-h-screen grid place-items-center text-sm text-muted-foreground">
@@ -59,36 +36,12 @@ export default function Lobby() {
     );
   }
 
-  const players = table.players;
-  const dirty =
-    Number(buyIn) !== room.base_balance || Number(small) !== room.small_blind || Number(big) !== room.big_blind;
-
-  const saveSettings = async () => {
-    setSaving(true);
-    try {
-      await api.updateSettings(session, { buyIn: Number(buyIn), smallBlind: Number(small), bigBlind: Number(big) });
-      await refresh();
-      toast({ title: "Table settings saved" });
-    } catch (err) {
-      toast({ title: "Could not save the settings", description: friendlyError(err) });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const setApproval = async (requireApproval: boolean) => {
-    try {
-      await api.updateSettings(session, { requireApproval });
-      await refresh();
-    } catch (err) {
-      toast({ title: "Could not change the setting", description: friendlyError(err) });
-    }
-  };
+  const players = seated(table);
+  const tournament = room.mode === "tournament";
 
   const start = async () => {
     setStarting(true);
     try {
-      if (dirty) await api.updateSettings(session, { buyIn: Number(buyIn), smallBlind: Number(small), bigBlind: Number(big) });
       await api.startGame(session);
       await refresh();
       nav("/game");
@@ -101,7 +54,7 @@ export default function Lobby() {
 
   const leave = async () => {
     try {
-      if (!isHost) await api.leaveRoom(session);
+      if (!isHost || !me?.is_host) await api.leaveRoom(session);
     } catch (err) {
       toast({ title: "Could not leave", description: friendlyError(err) });
       return;
@@ -109,6 +62,33 @@ export default function Lobby() {
     stand();
     nav("/");
   };
+
+  const summary = [
+    `Buy-in ${room.base_balance.toLocaleString()}${Number(room.buy_in_price) > 0 ? ` (${formatMoney(room.buy_in_price, room.currency)})` : ""}`,
+    tournament ? `Tournament · starts ${levelText(room.blind_levels[0]) || "—"}` : `Blinds ${room.small_blind}/${room.big_blind}`,
+    !tournament && room.ante > 0 ? `Ante ${room.ante}` : "",
+    !tournament && room.straddle ? "Straddle" : "",
+    room.shot_clock > 0 ? `${room.shot_clock}s clock` : "",
+  ].filter(Boolean);
+
+  if (me?.status === "pending") {
+    return (
+      <main className="min-h-screen flex flex-col items-center justify-center gap-5 px-6 text-center">
+        <Logo size={40} />
+        <Hourglass className="h-8 w-8 text-gold animate-pulse" />
+        <h1 className="font-display text-2xl">Waiting for the host</h1>
+        <p className="max-w-xs text-sm text-muted-foreground" data-testid="join-pending">
+          You asked to join table {room.code}. The host will let you in.
+        </p>
+        <button
+          onClick={() => void leave()}
+          className="h-11 rounded-xl border border-border-strong bg-surface-3 px-5 text-xs font-semibold uppercase tracking-wide"
+        >
+          Cancel
+        </button>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen flex flex-col px-5 sm:px-6 py-6 max-w-xl mx-auto">
@@ -124,8 +104,8 @@ export default function Lobby() {
         <button
           onClick={leave}
           className="grid h-10 w-10 place-items-center rounded-full bg-surface border border-border hover:bg-surface-2 transition-colors"
-          aria-label={isHost ? "Close the table" : "Leave the table"}
-          title={isHost ? "Close the table" : "Leave the table"}
+          aria-label={me?.is_host ? "Close the table" : "Leave the table"}
+          title={me?.is_host ? "Close the table" : "Leave the table"}
         >
           <LogOut className="h-4 w-4" />
         </button>
@@ -137,16 +117,17 @@ export default function Lobby() {
           {players.length < 2 ? "Share the code. Waiting for players" : "Ready when you are"}
           <span className="inline-block animate-pulse">…</span>
         </p>
+        {room.pin && isHost && <p className="mt-1 text-xs text-muted-foreground">PIN {room.pin}</p>}
       </section>
 
-      <section className="mt-10 flex-1">
-        <div className="flex items-center justify-between mb-3">
+      {isHost && <JoinRequests table={table} />}
+
+      <section className="mt-8 flex-1">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground font-semibold">
             Players · {players.length}
           </h2>
-          <span className="text-[11px] text-muted-foreground font-mono-tabular">
-            Buy-in {room.base_balance.toLocaleString()} · Blinds {room.small_blind}/{room.big_blind}
-          </span>
+          <span className="text-[11px] text-muted-foreground font-mono-tabular">{summary.join(" · ")}</span>
         </div>
         <ul className="flex flex-col gap-2">
           {players.map((p) => (
@@ -155,33 +136,16 @@ export default function Lobby() {
             </li>
           ))}
         </ul>
+        {!isHost && <p className="mt-3 text-xs text-muted-foreground">{approvalSummary(room).replace("You approve", "The host approves")}</p>}
       </section>
 
       {isHost && (
-        <section className="mt-6 rounded-2xl border border-border bg-surface p-3">
+        <section className="mt-6">
           <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
             <Settings className="h-3.5 w-3.5" />
             Game Settings
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <Field label="Buy-in" value={buyIn} onChange={setBuyIn} />
-            <Field label="Small blind" value={small} onChange={setSmall} />
-            <Field label="Big blind" value={big} onChange={setBig} />
-          </div>
-          <label className="mt-3 flex items-center justify-between gap-3">
-            <span>
-              <span className="block text-sm font-semibold">Approve player actions</span>
-              <span className="block text-xs text-muted-foreground">You tap approve on each fold, call or raise.</span>
-            </span>
-            <Switch checked={room.require_approval} onCheckedChange={setApproval} aria-label="Approve player actions" />
-          </label>
-          <button
-            onClick={saveSettings}
-            disabled={!dirty || saving}
-            className="mt-3 h-11 w-full rounded-xl bg-surface-3 px-4 text-sm font-semibold uppercase tracking-wide transition-colors hover:bg-gold/15 hover:text-gold disabled:opacity-40"
-          >
-            Apply settings
-          </button>
+          <TableSettings table={table} />
         </section>
       )}
 
@@ -192,7 +156,7 @@ export default function Lobby() {
           className="mt-8 h-14 rounded-2xl bg-gradient-raise text-gold-foreground font-bold tracking-wide uppercase text-sm shadow-gold-glow transition-all duration-200 ease-premium hover:brightness-110 hover:-translate-y-0.5 active:scale-[0.98] inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
         >
           <Play className="h-4 w-4" />
-          {players.length < 2 ? "Waiting for players" : "Start Game"}
+          {players.length < 2 ? "Waiting for players" : tournament ? "Start the tournament" : "Start Game"}
         </button>
       ) : (
         <p className="mt-8 rounded-2xl border border-dashed border-border bg-surface/70 p-4 text-center text-sm text-muted-foreground">

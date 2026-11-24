@@ -33,7 +33,7 @@ function fakeBackend(): Backend {
         throw toBackendError(err instanceof Error ? err.message : undefined);
       }
       const roomId = (args.p_room ?? (result as { room_id?: string } | null)?.room_id) as string | undefined;
-      if (name !== "get_table" && roomId) listeners.get(roomId)?.forEach((cb) => cb());
+      if (name !== "get_table" && name !== "tick" && roomId) listeners.get(roomId)?.forEach((cb) => cb());
       return result as T;
     },
     subscribe(roomId, onChange) {

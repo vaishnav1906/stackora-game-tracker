@@ -38,8 +38,31 @@ const ERROR_TEXT: Record<string, string> = {
   no_eligible_players: "Nobody is left to win this pot. Ask the host to end the hand.",
   adjust_between_hands: "Chips can only be changed between hands for players in the hand.",
   player_not_found: "That player isn't at the table.",
-  host_cannot_leave: "The host can't leave. End the game instead.",
+  host_cannot_leave: "The host can't leave. Hand the host role to someone first, or end the game.",
   no_room_code_available: "No room code is available right now. Try again.",
+  raise_not_reopened: "You can only call or fold: the last all-in was too small to reopen the betting.",
+  nothing_to_undo: "There's nothing to undo in this hand.",
+  pin_required: "This table has a PIN. Ask the host for it.",
+  wrong_pin: "That PIN is wrong.",
+  bad_pin: "A PIN is 4 to 8 digits.",
+  registration_closed: "Late registration for this tournament has closed.",
+  rebuys_off: "Rebuys are switched off at this table.",
+  rebuys_closed: "The rebuy period is over.",
+  rebuy_when_out: "In a tournament you can rebuy once you're out of chips.",
+  bad_amount: "Enter a valid number of chips.",
+  on_break: "It's a break. Skip the break to deal now, or wait for the clock.",
+  last_level: "This is already the last level.",
+  not_a_tournament: "That's only for tournaments.",
+  no_blind_levels: "Add the blind levels before starting the tournament.",
+  bad_levels: "Check the blind levels: each needs minutes, and blinds where the big blind is at least the small blind.",
+  bad_payouts: "Payouts must be positive percentages that add up to 100.",
+  bad_ante: "The ante can't be negative.",
+  bad_setting: "That setting is out of range.",
+  bad_shot_clock: "The shot clock is off (0) or between 5 and 600 seconds.",
+  bad_price: "Enter a buy-in price of 0 or more.",
+  mode_locked: "The game type can't change once the game has started.",
+  club_not_found: "No club with that code.",
+  bad_name: "Enter a name.",
 };
 
 export function friendlyError(err: unknown): string {
@@ -78,6 +101,7 @@ export function nextStepLabel(stage: Stage, bettingClosed: boolean): string {
 }
 
 const STATUS_LABEL: Record<PlayerStatus, string> = {
+  pending: "Waiting to be let in",
   waiting: "Next hand",
   active: "Active",
   folded: "Folded",
@@ -129,7 +153,19 @@ export function seatBadges(snapshot: Snapshot, player: TablePlayer): string[] {
   if (snapshot.game.dealer_id === player.id) out.push("D");
   if (snapshot.game.sb_id === player.id && snapshot.game.stage !== "lobby") out.push("SB");
   if (snapshot.game.bb_id === player.id && snapshot.game.stage !== "lobby") out.push("BB");
+  if (snapshot.game.straddle_id === player.id && snapshot.game.stage !== "lobby") out.push("STR");
   return out;
+}
+
+/** Players who are seated at the table (not those waiting for the host to let them in). */
+export const seated = (snapshot: Snapshot) => snapshot.players.filter((p) => p.status !== "pending");
+
+/** How the host approves actions, in words. */
+export function approvalSummary(room: Snapshot["room"]): string {
+  if (!room.require_approval) return "Auto-approve: player actions apply straight away.";
+  const what = room.approval_threshold > 0 ? `bets of ${room.approval_threshold.toLocaleString()}+ chips` : "every action";
+  const when = room.approval_timeout > 0 ? `, approved automatically after ${room.approval_timeout}s` : "";
+  return `You approve ${what}${when}.`;
 }
 
 export const isBettingStage = (stage: Stage) => ["preflop", "flop", "turn", "river"].includes(stage);

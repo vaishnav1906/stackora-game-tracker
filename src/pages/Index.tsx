@@ -5,15 +5,18 @@ import { loadName, saveName } from "@/lib/session";
 import { friendlyError } from "@/lib/tableRules";
 import * as api from "@/services/gameService";
 import { useTableContext } from "@/state/table";
-import { ArrowRight, Play, Plus, Users } from "lucide-react";
+import { BackendError } from "@/lib/backend";
+import { ArrowRight, KeyRound, Monitor, Play, Plus, Trophy, Users } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 const Index = () => {
   const nav = useNavigate();
   const { session, table, status, sit, stand } = useTableContext();
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState("");
+  const [pin, setPin] = useState("");
+  const [needPin, setNeedPin] = useState(false);
   const [busy, setBusy] = useState(false);
   const configured = getBackend() !== null;
 
@@ -45,10 +48,16 @@ const Index = () => {
     }
     return run("Could not join", async () => {
       saveName(name.trim());
-      const seat = await api.joinRoom(roomCode, name.trim() || "Player");
-      sit(seat);
-      toast({ title: "Joined room", description: `Code ${seat.code}` });
-      nav("/lobby");
+      try {
+        const seat = await api.joinRoom(roomCode, name.trim() || "Player", pin.trim());
+        sit(seat);
+        toast({ title: "Joined room", description: `Code ${seat.code}` });
+        nav("/lobby");
+      } catch (err) {
+        // a private table: ask for the PIN right here instead of failing
+        if (err instanceof BackendError && (err.code === "pin_required" || err.code === "wrong_pin")) setNeedPin(true);
+        throw err;
+      }
     });
   };
 
@@ -166,7 +175,37 @@ const Index = () => {
               Join
             </button>
           </div>
+          {needPin && (
+            <div className="rounded-2xl border border-gold/40 bg-surface p-2 flex items-center gap-2 focus-within:border-gold/60 transition-colors">
+              <KeyRound className="h-5 w-5 text-gold ml-2" />
+              <input
+                value={pin}
+                autoFocus
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                onKeyDown={(e) => e.key === "Enter" && void join()}
+                placeholder="TABLE PIN"
+                inputMode="numeric"
+                aria-label="Table PIN"
+                className="flex-1 min-w-0 bg-transparent outline-none font-mono-tabular tabular text-lg tracking-[0.25em] placeholder:text-muted-foreground/60 placeholder:tracking-[0.2em]"
+              />
+            </div>
+          )}
         </div>
+
+        <nav className="flex w-full flex-wrap justify-center gap-2 text-xs">
+          <Link
+            to="/display"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-2 text-muted-foreground hover:text-foreground"
+          >
+            <Monitor className="h-3.5 w-3.5" /> Table display
+          </Link>
+          <Link
+            to="/club"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-2 text-muted-foreground hover:text-foreground"
+          >
+            <Trophy className="h-3.5 w-3.5" /> Club leaderboard
+          </Link>
+        </nav>
       </section>
 
       <footer className="text-center text-xs text-muted-foreground/60">Stackora · Premium poker chip tracker</footer>

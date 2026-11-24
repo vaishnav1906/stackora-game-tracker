@@ -1,12 +1,15 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useTable } from "@/hooks/useTable";
+import { setErrorRoom } from "@/lib/errorReporting";
 import { clearSession, loadSession, saveSession } from "@/lib/session";
 import type { Session } from "@/types/table";
 import { TableCtx, TableContextValue } from "./table";
 
 export function TableProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(() => loadSession());
-  const { table, status, error, refresh } = useTable(session?.roomId ?? null);
+  const { table, status, error, refresh, clockOffset } = useTable(session?.roomId ?? null);
+
+  useEffect(() => setErrorRoom(session?.roomId), [session?.roomId]);
 
   const sit = useCallback((next: Session) => {
     saveSession(next);
@@ -31,14 +34,16 @@ export function TableProvider({ children }: { children: ReactNode }) {
       status,
       error,
       me,
-      isHost: Boolean(me?.is_host),
+      isHost: Boolean(me?.is_host || me?.is_cohost),
+      isOwner: Boolean(me?.is_host),
+      clockOffset,
       isMyTurn: Boolean(me && table?.game.turn_id === me.id),
       myPending: table?.pending.find((a) => a.player_id === session?.playerId) ?? null,
       refresh,
       sit,
       stand,
     };
-  }, [session, table, status, error, refresh, sit, stand]);
+  }, [session, table, status, error, refresh, sit, stand, clockOffset]);
 
   // Removed from the table by the host (or left): the seat is no longer valid.
   useEffect(() => {

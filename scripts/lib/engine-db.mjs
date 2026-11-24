@@ -6,13 +6,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const SQL_FILES = ["setup.sql", "002_game_engine.sql"];
+const SQL_FILES = ["setup.sql", "002_game_engine.sql", "003_game_night.sql"];
 
 /** Functions the browser may call (everything else is internal). */
 export const PUBLIC_FUNCTIONS = [
-  "create_room", "join_room", "get_table", "update_settings", "start_game", "submit_action", "cancel_action",
-  "resolve_action", "host_act", "advance_stage", "award_pots", "next_hand", "adjust_balance", "remove_player",
-  "leave_room", "end_game",
+  "create_room", "join_room", "get_table", "get_table_by_code", "update_settings", "start_game", "submit_action",
+  "cancel_action", "resolve_action", "host_act", "advance_stage", "award_pots", "next_hand", "adjust_balance",
+  "remove_player", "leave_room", "end_game", "respond_join", "undo_last", "transfer_host", "set_cohost",
+  "request_rebuy", "cancel_rebuy", "resolve_rebuy", "add_rebuy", "set_bomb_pot", "pause_clock", "next_level",
+  "tick", "get_history", "create_club", "get_club", "log_client_error",
 ];
 
 export async function createEngineDb() {

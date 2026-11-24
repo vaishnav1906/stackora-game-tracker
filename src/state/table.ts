@@ -9,7 +9,12 @@ export type TableContextValue = {
   status: TableStatus;
   error: Error | null;
   me: TablePlayer | null;
+  /** The host or a co-host: can run the table. */
   isHost: boolean;
+  /** The host themself (only they can appoint co-hosts). */
+  isOwner: boolean;
+  /** Server clock minus this phone's clock, in ms (for countdowns). */
+  clockOffset: number;
   isMyTurn: boolean;
   myPending: PendingAction | null;
   refresh: () => Promise<void>;
