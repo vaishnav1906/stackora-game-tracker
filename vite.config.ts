@@ -12,6 +12,9 @@ export default defineConfig(() => ({
     },
   },
   plugins: [react()],
+  // the offline table runs the game engine (Postgres in WebAssembly) on the device; it ships its own wasm files
+  optimizeDeps: { exclude: ["@electric-sql/pglite"] },
+  worker: { format: "es" as const },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

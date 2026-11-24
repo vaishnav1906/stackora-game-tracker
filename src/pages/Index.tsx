@@ -1,3 +1,4 @@
+import { InstallApp } from "@/components/stackora/InstallApp";
 import { Logo } from "@/components/stackora/Logo";
 import { toast } from "@/hooks/use-toast";
 import { getBackend } from "@/lib/backend";
@@ -206,6 +207,7 @@ const Index = () => {
             <Trophy className="h-3.5 w-3.5" /> Club leaderboard
           </Link>
         </nav>
+        <InstallApp />
       </section>
 
       <footer className="text-center text-xs text-muted-foreground/60">Stackora · Premium poker chip tracker</footer>

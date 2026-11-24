@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Stackora",
+  "short_name": "Stackora",
+  "description": "Chips, blinds and the pot for real-life Texas Hold'em, on every phone at the table.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0e0c",
+  "theme_color": "#0b0e0c",
+  "categories": ["games", "entertainment", "utilities"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Table display", "short_name": "Display", "url": "/display", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Club leaderboard", "short_name": "Club", "url": "/club", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

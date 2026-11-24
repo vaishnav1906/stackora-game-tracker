@@ -41,6 +41,31 @@ phone, and the app does the arithmetic: blinds, minimum raises, side pots, split
 - Clubs: link a game to your group's club for a leaderboard across game nights (wins, profit, biggest pot)
 - A table display for a tablet or TV in the middle of the table (`/display`)
 
+## Install it on phones and tablets
+
+Stackora is an installable web app: it opens full screen from the home screen, starts instantly, and updates itself.
+Tap **Install the app** on the home screen of the site for the steps on your device.
+
+- **iPhone and iPad:** in Safari, tap Share, then **Add to Home Screen**. An iPad in the middle of the table makes a
+  great **Table display** (`/display`).
+- **Android:** in Chrome, open the menu and tap **Install app**. Or download the APK from the same dialog
+  (`/downloads/stackora.apk`) and open it; Android asks once to allow installs from your browser.
+
+The Android app lives in [`android/`](android): a Trusted Web Activity that opens the live site full screen (so it
+updates with every deploy). `public/.well-known/assetlinks.json` lets Android trust it. To rebuild the APK, with
+Android Studio installed:
+
+```bash
+cd android
+# JAVA_HOME = Android Studio's bundled Java (e.g. "C:/Program Files/Android/Android Studio/jbr")
+./gradlew assembleDebug        # -> app/build/outputs/apk/debug/app-debug.apk
+```
+
+The APK is signed with this computer's Android debug key. For the Play Store, create your own release key
+(`keytool -genkey ...`), build with `./gradlew assembleRelease` or `bundleRelease`, and add that key's SHA-256
+fingerprint to `assetlinks.json`. If the site moves to another address, change `host` in `android/twa-manifest.json`
+and `android/app/build.gradle` and rebuild.
+
 ## How a hand works
 
 1. **Blinds and antes** are posted automatically (and a straddle, if the table uses one). The dealer button moves each hand. Heads-up follows the real rules (the dealer

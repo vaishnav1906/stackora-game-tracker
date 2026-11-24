@@ -1,4 +1,5 @@
 import { ExportButtons } from "@/components/stackora/ExportButton";
+import { InstallApp } from "@/components/stackora/InstallApp";
 import { SettleUp } from "@/components/stackora/SettleUp";
 import { RebuyAsk } from "@/components/stackora/TableActions";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -133,6 +134,9 @@ export function TableMenu() {
             Keep the screen on
             <Switch checked={prefs.keepAwake} onCheckedChange={(on) => setPrefs({ keepAwake: on })} aria-label="Keep the screen on" />
           </label>
+          <div>
+            <InstallApp compact />
+          </div>
         </div>
 
         <Heading>More</Heading>

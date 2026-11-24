@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.stackora.app",
+      "sha256_cert_fingerprints": [
+        "FE:EC:9E:A6:FC:BE:3F:CB:1D:40:18:9C:B8:9C:63:89:D9:08:48:58:14:9C:B3:08:6A:4B:37:E8:E9:2C:08:13"
+      ]
+    }
+  }
+]
