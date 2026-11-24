@@ -19,7 +19,7 @@ export type TableRoom = {
   require_approval: boolean;
   ante: number;
   straddle: boolean;
-  /** Only bets of at least this many chips need approval (0: every action does). */
+  /** Only bets and raises of at least this many chips need approval (0: every bet and raise does). */
   approval_threshold: number;
   /** Pending actions are approved automatically after this many seconds (0: never). */
   approval_timeout: number;

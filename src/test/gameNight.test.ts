@@ -231,14 +231,14 @@ describe("approvals", () => {
     await t.settings({ p_approval_timeout: 10 });
     await t.host("start_game");
     await t.play("Host", "call");
-    await t.as("Ann", "submit_action", { p_type: "call" });
+    await t.as("Ann", "submit_action", { p_type: "raise", p_amount: 60 });
     expect(await t.rpc("tick", { p_room: t.roomId })).toBe(false); // not yet
     await t.rewind(11);
     expect(await t.rpc("tick", { p_room: t.roomId })).toBe(true);
     const s = await t.snap();
     expect(s.pending).toEqual([]);
-    expect(s.game).toMatchObject({ pot: 60, turn_id: t.seat("Bob").id });
-    expect(s.log.map((l) => l.message)).toContain("Ann's call was approved automatically");
+    expect(s.game).toMatchObject({ pot: 100, turn_id: t.seat("Bob").id });
+    expect(s.log.map((l) => l.message)).toContain("Ann's raise was approved automatically");
   });
 });
 

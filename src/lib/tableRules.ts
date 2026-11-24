@@ -162,8 +162,9 @@ export const seated = (snapshot: Snapshot) => snapshot.players.filter((p) => p.s
 
 /** How the host approves actions, in words. */
 export function approvalSummary(room: Snapshot["room"]): string {
-  if (!room.require_approval) return "Auto-approve: player actions apply straight away.";
-  const what = room.approval_threshold > 0 ? `bets of ${room.approval_threshold.toLocaleString()}+ chips` : "every action";
+  if (!room.require_approval) return "Auto-approve: every action applies straight away.";
+  const what =
+    room.approval_threshold > 0 ? `bets and raises of ${room.approval_threshold.toLocaleString()}+ chips` : "every bet and raise";
   const when = room.approval_timeout > 0 ? `, approved automatically after ${room.approval_timeout}s` : "";
   return `You approve ${what}${when}.`;
 }

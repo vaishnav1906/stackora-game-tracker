@@ -209,8 +209,8 @@ export function TableSettings({ table }: { table: Snapshot }) {
 
       <Group title="Approvals" icon={<Gavel className="h-3.5 w-3.5" />}>
         <ToggleRow
-          title="Approve player actions"
-          detail="Off: actions apply as soon as players tap them."
+          title="Approve bets and raises"
+          detail="Checks, calls and folds always apply straight away."
           checked={room.require_approval}
           onChange={(on) => void apply("Could not change the setting", { requireApproval: on })}
           disabled={busy}
@@ -221,7 +221,7 @@ export function TableSettings({ table }: { table: Snapshot }) {
               label="Only bets from"
               {...field("threshold")}
               suffix="chips"
-              hint="0: approve every action. Folds and checks never wait."
+              hint="0: every bet and raise waits for you."
             />
             <NumberField label="Auto-approve after" {...field("timeout")} suffix="s" hint="0: wait for you." />
           </div>

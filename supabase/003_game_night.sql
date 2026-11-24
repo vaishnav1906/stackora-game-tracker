@@ -5,7 +5,8 @@
 --   Trust      undo the last action, hand the host role over, co-hosts, a chip ledger (buy-ins, rebuys,
 --              top-ups), rebuy requests, settle-up results, the real all-in rule (a short all-in raise does
 --              not reopen the betting), and repeat-safe taps (a retried request is never applied twice).
---   Game feel  approval modes (big bets only, auto-approve after N seconds), shot clock with a time bank,
+--   Game feel  approvals only for bets and raises (optionally only big ones, or auto after N seconds),
+--              a shot clock with a time bank,
 --              antes, straddles, bomb pots, run it twice, a public table display.
 --   Tourneys   blind levels with breaks, pause / skip, eliminations, places and payouts.
 --   History    clubs with a leaderboard, saved results, full hand history for export.
@@ -1077,10 +1078,11 @@ begin
     end if;
   end if;
 
-  v_needs := r.require_approval and not (me.is_host or me.is_cohost);
+  -- Only bets and raises can wait for the host (optionally only big ones). Checks, calls and folds just follow
+  -- the betting, so they always apply straight away.
+  v_needs := r.require_approval and not (me.is_host or me.is_cohost) and p_type = 'raise';
   if v_needs and r.approval_threshold > 0 then
-    v_pay := case p_type when 'call' then least(g.current_bet - me.bet, me.balance)
-                         when 'raise' then coalesce(p_amount, 0) - me.bet else 0 end;
+    v_pay := coalesce(p_amount, 0) - me.bet;
     v_needs := v_pay >= r.approval_threshold;
   end if;
 

@@ -26,7 +26,8 @@ phone, and the app does the arithmetic: blinds, minimum raises, side pots, split
 
 **Host** (and co-hosts)
 - Cash game or tournament; buy-in chips and what a buy-in costs in money; blinds, ante, straddle
-- Approves player actions: every action, only big bets, or approved automatically after a few seconds
+- Approves players' bets and raises (all of them, only big ones, or automatically after a few seconds); checks,
+  calls and folds never wait
 - Moves the table along: deal the flop / turn / river, showdown, next hand, bomb pots, run it twice
 - **Undo** the last action or a pot awarded to the wrong player
 - Picks the winner or winners of each pot (split pots and side pots are handled)
@@ -47,7 +48,8 @@ phone, and the app does the arithmetic: blinds, minimum raises, side pots, split
 2. **Betting** goes around the table in turn. A raise is "raise **to**" a total. The minimum raise is the current bet
    plus the size of the last raise. Short stacks go all-in automatically. An all-in that is less than a full raise
    doesn't reopen the betting: players who already acted can only call or fold.
-3. **Approval**: a player's action waits for the host (the host's own actions apply at once). Reject sends it back.
+3. **Approval**: a player's bet or raise waits for the host; checks, calls and folds apply at once (so do the host's
+   own actions). Reject sends a bet back. The host can switch approvals off, or approve only big bets.
 4. When a betting round is over the host taps **Deal the flop** (then turn, river). If everyone left is all-in, the host
    can go straight to the showdown.
 5. At **showdown** the host taps the winner of each pot. All-ins create side pots automatically, and a bet nobody

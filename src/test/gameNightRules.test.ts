@@ -133,9 +133,9 @@ describe("export", () => {
 describe("approvals and connection errors", () => {
   it("summarises the approval rules", () => {
     const base = { require_approval: true, approval_threshold: 0, approval_timeout: 0 } as TableRoom;
-    expect(approvalSummary(base)).toBe("You approve every action.");
+    expect(approvalSummary(base)).toBe("You approve every bet and raise.");
     expect(approvalSummary({ ...base, approval_threshold: 200, approval_timeout: 15 })).toBe(
-      "You approve bets of 200+ chips, approved automatically after 15s.",
+      "You approve bets and raises of 200+ chips, approved automatically after 15s.",
     );
     expect(approvalSummary({ ...base, require_approval: false })).toMatch(/^Auto-approve/);
   });
