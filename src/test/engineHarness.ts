@@ -111,6 +111,43 @@ export class Table {
     return r.rows[0].total;
   }
 
+  /** Chips that came onto the table according to the ledger (buy-ins, rebuys, adjustments). */
+  async ledgerChips() {
+    const r = await this.engine.db.query<{ total: number }>(
+      "select coalesce(sum(chips),0)::int as total from ledger where room_id = $1",
+      [this.roomId],
+    );
+    return r.rows[0].total;
+  }
+
+  /** Run SQL directly (e.g. to move a timer into the past). */
+  sql(query: string, params: unknown[] = []) {
+    return this.engine.db.query(query, params);
+  }
+
+  /** Pretend `seconds` have passed for the table's clocks. */
+  async rewind(seconds: number) {
+    await this.sql(
+      `update game_state set turn_started_at = turn_started_at - make_interval(secs => $2),
+                             level_started_at = level_started_at - make_interval(secs => $2),
+                             paused_at = paused_at - make_interval(secs => $2)
+        where room_id = $1`,
+      [this.roomId, seconds],
+    );
+    await this.sql("update actions set created_at = created_at - make_interval(secs => $2) where room_id = $1", [
+      this.roomId,
+      seconds,
+    ]);
+  }
+
+  /** Award every pot that needs a winner to `name` (where they are eligible), otherwise the first eligible. */
+  async awardTo(name: string, extra: Record<string, unknown> = {}) {
+    const s = await this.snap();
+    const id = this.seat(name).id;
+    const awards = s.pots.map((pot) => ({ pot: pot.idx, winners: [pot.eligible.includes(id) ? id : pot.eligible[0]] }));
+    return this.host("award_pots", { p_awards: awards, ...extra });
+  }
+
   /** Walk the current hand to showdown with everyone checking/calling. */
   async checkDown() {
     for (let guard = 0; guard < 30; guard++) {

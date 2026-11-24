@@ -16,7 +16,7 @@ import {
   statusLabel,
 } from "@/lib/tableRules";
 import { BackendError, resolveLocalUrl, toBackendError } from "@/lib/backend";
-import type { Snapshot, TablePlayer } from "@/types/table";
+import type { Snapshot, TablePlayer, TurnInfo } from "@/types/table";
 
 describe("friendlyError", () => {
   it("has plain-language text for every error the SQL engine can raise", () => {
@@ -56,7 +56,10 @@ describe("labels", () => {
   });
 
   it("describes pending actions for the host", () => {
-    const turn = { player_id: "p", to_call: 40, can_check: false, can_raise: true, min_raise_to: 80, max_raise_to: 500 };
+    const turn: TurnInfo = {
+      player_id: "p", to_call: 40, can_check: false, can_raise: true, raise_locked: false, min_raise_to: 80,
+      max_raise_to: 500, started_at: null, clock_at: null, deadline: null, time_bank: 0,
+    };
     expect(describeAction({ type: "fold", amount: 0 }, turn)).toBe("fold");
     expect(describeAction({ type: "call", amount: 0 }, turn)).toBe("call 40");
     expect(describeAction({ type: "raise", amount: 1200 }, turn)).toBe("raise to 1,200");
@@ -123,9 +126,10 @@ describe("showdown helpers", () => {
 describe("seat badges", () => {
   const player = (id: string): TablePlayer => ({
     id, name: id, balance: 100, is_host: false, status: "active", bet: 0, committed: 0, acted: false, seat: 1,
+    is_cohost: false, time_bank: 0, hands_played: 0, eliminated: false, total_in: 100, buy_ins: 1,
   });
   const snap = (stage: Snapshot["game"]["stage"]) =>
-    ({ game: { dealer_id: "a", sb_id: "a", bb_id: "b", stage } }) as Snapshot;
+    ({ game: { dealer_id: "a", sb_id: "a", bb_id: "b", straddle_id: null, stage } }) as Snapshot;
 
   it("marks the dealer and blinds during a hand", () => {
     expect(seatBadges(snap("preflop"), player("a"))).toEqual(["D", "SB"]);

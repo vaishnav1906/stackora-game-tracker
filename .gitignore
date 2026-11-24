@@ -32,3 +32,12 @@ dist-ssr
 .vercel
 
 .vercel
+
+# Android wrapper: build output, local SDK path and signing keys never go in git
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.keystore
+*.jks

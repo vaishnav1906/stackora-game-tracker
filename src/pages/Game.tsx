@@ -1,3 +1,5 @@
+import { LevelClock } from "@/components/stackora/Clocks";
+import { ConnectionBanner } from "@/components/stackora/ConnectionBanner";
 import { GameOver } from "@/components/stackora/GameOver";
 import { HostPanelTrigger } from "@/components/stackora/HostPanel";
 import { PlayerCard } from "@/components/stackora/PlayerCard";
@@ -5,15 +7,19 @@ import { PotDisplay } from "@/components/stackora/PotDisplay";
 import { TableActions } from "@/components/stackora/TableActions";
 import { TableMenu } from "@/components/stackora/TableMenu";
 import { toast } from "@/hooks/use-toast";
+import { useKeepAwake, useShotClock, useTurnAlerts } from "@/hooks/useAlerts";
 import { useOrientation } from "@/hooks/use-orientation";
-import { isBettingStage, seatBadges, stageLabel } from "@/lib/tableRules";
+import { isBettingStage, seatBadges, seated, stageLabel } from "@/lib/tableRules";
 import { useTableContext } from "@/state/table";
-import { ArrowLeft, WifiOff } from "lucide-react";
+import { ArrowLeft, Bomb } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export default function Game() {
-  const { session, table, status, error, me, isHost } = useTableContext();
+  const { session, table, status, error, me, isHost, isMyTurn, clockOffset } = useTableContext();
+  const clock = useShotClock(isMyTurn ? (table?.turn ?? null) : null, clockOffset);
+  useTurnAlerts(isMyTurn, clock?.seconds ?? null);
+  useKeepAwake(Boolean(table && table.room.status === "playing"));
   const orientation = useOrientation();
   const nav = useNavigate();
   const dockRef = useRef<HTMLDivElement>(null);
@@ -56,7 +62,8 @@ export default function Game() {
 
   if (table.room.status === "ended") return <GameOver />;
 
-  const { game, room, players } = table;
+  const { game, room } = table;
+  const players = seated(table);
   const badgesFor = (id: string) => seatBadges(table, players.find((p) => p.id === id)!);
   const betting = isBettingStage(game.stage);
 
@@ -90,12 +97,26 @@ export default function Game() {
           Hand {game.hand_no} · {stageLabel(game.stage)}
         </div>
         <div className="text-xs font-mono-tabular text-foreground/80 mt-0.5">
-          Blinds {room.small_blind}/{room.big_blind}
+          {game.is_bomb ? (
+            <span className="inline-flex items-center gap-1 text-gold">
+              <Bomb className="h-3 w-3" /> Bomb pot
+            </span>
+          ) : (
+            <>
+              Blinds {room.small_blind}/{room.big_blind}
+              {room.ante > 0 && <> · Ante {room.ante}</>}
+            </>
+          )}
           {betting && game.current_bet > 0 && <> · Bet {game.current_bet.toLocaleString()}</>}
+          {game.level && (
+            <>
+              {" · "}
+              <LevelClock level={game.level} />
+            </>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-2">
-        {status === "error" && <WifiOff className="h-4 w-4 text-destructive" aria-label="Offline" />}
         <TableMenu />
       </div>
     </header>
@@ -104,6 +125,7 @@ export default function Game() {
   if (orientation === "landscape") {
     return (
       <main className="min-h-screen felt-bg">
+        <ConnectionBanner />
         <div className="mx-auto max-w-7xl h-screen flex flex-col px-5 py-4 gap-4">
           {Header}
           <div className="grid grid-cols-[minmax(250px,1fr)_minmax(0,1.3fr)_minmax(280px,1fr)] gap-5 flex-1 min-h-0">
@@ -130,7 +152,8 @@ export default function Game() {
 
   return (
     <main className="min-h-screen felt-bg" style={{ "--dock-h": `${dockHeight}px` } as CSSProperties}>
-      <div className="mx-auto max-w-xl flex flex-col gap-6 px-5 py-5" style={{ paddingBottom: dockHeight + 32 }}>
+      <ConnectionBanner />
+      <div className="mx-auto max-w-xl flex flex-col gap-6 px-5 py-5" style={{ paddingBottom: dockHeight + 32 + (isHost ? 64 : 0) /* room for the floating Host button */ }}>
         {Header}
         <section className="mt-2 grid place-items-center">
           <PotDisplay pot={game.pot} />

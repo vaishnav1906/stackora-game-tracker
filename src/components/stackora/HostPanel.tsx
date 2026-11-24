@@ -1,13 +1,15 @@
+import { JoinRequests } from "@/components/stackora/JoinRequests";
+import { TableSettings } from "@/components/stackora/TableSettings";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
-import { describeAction, friendlyError, isBettingStage, nextStepLabel } from "@/lib/tableRules";
+import { clockText, levelText } from "@/lib/levels";
+import { approvalSummary, describeAction, friendlyError, isBettingStage, nextStepLabel, seated } from "@/lib/tableRules";
 import { cn } from "@/lib/utils";
 import * as api from "@/services/gameService";
 import { useTableContext } from "@/state/table";
 import type { Session, Snapshot, TablePlayer } from "@/types/table";
-import { Check, Crown, Minus, Plus, UserMinus, X } from "lucide-react";
-import { ReactNode, useEffect, useState } from "react";
+import { Bomb, Check, Crown, Minus, Pause, Play, Plus, Shield, SkipForward, Undo2, UserMinus, X } from "lucide-react";
+import { ReactNode, useState } from "react";
 
 /** Run a host action, refresh the table, and show a friendly message if the server says no. */
 function useHostAction() {
@@ -28,7 +30,8 @@ function useHostAction() {
 
 export function HostPanelTrigger() {
   const { table } = useTableContext();
-  const waiting = table?.pending.length ?? 0;
+  const waiting =
+    (table?.pending.length ?? 0) + (table?.requests.length ?? 0) + (table?.players.filter((p) => p.status === "pending").length ?? 0);
 
   return (
     <Sheet>
@@ -74,59 +77,81 @@ function SectionLabel({ children }: { children: ReactNode }) {
 
 function HostPanelBody({ table }: { table: Snapshot }) {
   const run = useHostAction();
-  const { game, room, players, pending, turn } = table;
-  const byId = new Map(players.map((p) => [p.id, p]));
+  const { game, room, pending, requests, turn } = table;
+  const players = seated(table);
+  const byId = new Map(table.players.map((p) => [p.id, p]));
   const betting = isBettingStage(game.stage);
   const turnPlayer = game.turn_id ? byId.get(game.turn_id) : undefined;
+  const nothingWaiting = pending.length === 0 && requests.length === 0 && !table.players.some((p) => p.status === "pending");
 
   return (
     <div className="pb-10">
-      {/* approvals */}
       <SectionLabel>Approvals</SectionLabel>
-      {pending.length === 0 ? (
+      {nothingWaiting ? (
         <p className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-4 text-center text-sm text-muted-foreground">
-          {room.require_approval ? "Nothing waiting for you." : "Auto-approve is on: player actions apply straight away."}
+          {room.require_approval ? `Nothing waiting for you. ${approvalSummary(room)}` : approvalSummary(room)}
         </p>
       ) : (
-        <ul className="flex flex-col gap-2" data-testid="approvals">
-          {pending.map((action) => {
-            const who = byId.get(action.player_id);
-            return (
-              <li key={action.id} className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-surface-2 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{who?.name ?? "Player"}</p>
-                  <p className="text-xs text-muted-foreground">
-                    wants to <b className="text-gold">{describeAction(action, turn)}</b>
-                  </p>
-                </div>
-                <button
-                  aria-label={`Reject ${who?.name}`}
-                  onClick={() => run("Could not reject", (s) => api.resolveAction(s, action.id, false))}
-                  className="grid h-10 w-10 place-items-center rounded-full border-2 border-destructive/60 text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-                <button
-                  aria-label={`Approve ${who?.name}`}
-                  onClick={() => run("Could not approve", (s) => api.resolveAction(s, action.id, true))}
-                  className="grid h-10 w-10 place-items-center rounded-full bg-gradient-gold text-gold-foreground shadow-gold-glow"
-                >
-                  <Check className="h-4 w-4" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="flex flex-col gap-2">
+          <JoinRequests table={table} compact />
+          {requests.length > 0 && (
+            <ul className="flex flex-col gap-2" data-testid="rebuy-requests">
+              {requests.map((q) => {
+                const who = byId.get(q.player_id);
+                return (
+                  <li key={q.id} className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-surface-2 p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{who?.name ?? "Player"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        wants to <b className="text-gold">rebuy for {q.amount.toLocaleString()}</b>
+                      </p>
+                    </div>
+                    <RoundButton danger label={`Decline ${who?.name}'s rebuy`} onClick={() => run("Could not decline", (s) => api.resolveRebuy(s, q.id, false))}>
+                      <X className="h-4 w-4" />
+                    </RoundButton>
+                    <RoundButton label={`Approve ${who?.name}'s rebuy`} onClick={() => run("Could not approve the rebuy", (s) => api.resolveRebuy(s, q.id, true))}>
+                      <Check className="h-4 w-4" />
+                    </RoundButton>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {pending.length > 0 && (
+            <ul className="flex flex-col gap-2" data-testid="approvals">
+              {pending.map((action) => {
+                const who = byId.get(action.player_id);
+                return (
+                  <li key={action.id} className="flex items-center gap-3 rounded-2xl border border-gold/30 bg-surface-2 p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{who?.name ?? "Player"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        wants to <b className="text-gold">{describeAction(action, turn)}</b>
+                      </p>
+                    </div>
+                    <RoundButton danger label={`Reject ${who?.name}`} onClick={() => run("Could not reject", (s) => api.resolveAction(s, action.id, false))}>
+                      <X className="h-4 w-4" />
+                    </RoundButton>
+                    <RoundButton label={`Approve ${who?.name}`} onClick={() => run("Could not approve", (s) => api.resolveAction(s, action.id, true))}>
+                      <Check className="h-4 w-4" />
+                    </RoundButton>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
 
-      {/* table flow */}
       <SectionLabel>Table</SectionLabel>
       <div className="flex flex-col gap-2">
+        {game.can_undo && (
+          <PanelButton onClick={() => run("Could not undo", (s) => api.undoLast(s))}>
+            <Undo2 className="h-4 w-4" /> Undo {game.undo_label}
+          </PanelButton>
+        )}
         {betting && game.street_done && (
-          <PanelButton
-            primary
-            onClick={() => run("Could not continue", (s) => api.advanceStage(s, game.betting_closed))}
-          >
+          <PanelButton primary onClick={() => run("Could not continue", (s) => api.advanceStage(s, game.betting_closed))}>
             {nextStepLabel(game.stage, game.betting_closed)}
           </PanelButton>
         )}
@@ -152,112 +177,149 @@ function HostPanelBody({ table }: { table: Snapshot }) {
             <PanelButton primary onClick={() => run("Could not deal", (s) => api.nextHand(s))}>
               Deal the next hand
             </PanelButton>
-            <PanelButton onClick={() => run("Could not end the game", (s) => api.endGame(s))}>End the game</PanelButton>
+            <PanelButton
+              onClick={() => {
+                if (window.confirm("End the game and show the results?")) void run("Could not end the game", (s) => api.endGame(s));
+              }}
+            >
+              End the game
+            </PanelButton>
           </>
         )}
         {game.stage === "showdown" && (
-          <p className="rounded-2xl border border-border bg-surface-2/60 p-3 text-xs text-muted-foreground">
-            Pick the winners on the table screen.
-          </p>
+          <p className="rounded-2xl border border-border bg-surface-2/60 p-3 text-xs text-muted-foreground">Pick the winners on the table screen.</p>
         )}
+        {room.mode === "tournament" && game.level && <TournamentClock table={table} />}
+        {room.status === "playing" && <BombPot table={table} />}
       </div>
 
-      {/* settings */}
-      <SectionLabel>Settings</SectionLabel>
-      <Settings table={table} />
-
-      {/* chips */}
-      <SectionLabel>Chips</SectionLabel>
+      <SectionLabel>Players</SectionLabel>
       <ul className="flex flex-col gap-2">
         {players.map((p) => (
           <ChipRow key={p.id} player={p} table={table} />
         ))}
       </ul>
+
+      <SectionLabel>Settings</SectionLabel>
+      <TableSettings table={table} />
     </div>
   );
 }
 
-function Settings({ table }: { table: Snapshot }) {
+function TournamentClock({ table }: { table: Snapshot }) {
   const run = useHostAction();
-  const { room } = table;
-  const [small, setSmall] = useState(String(room.small_blind));
-  const [big, setBig] = useState(String(room.big_blind));
-
-  useEffect(() => {
-    setSmall(String(room.small_blind));
-    setBig(String(room.big_blind));
-  }, [room.small_blind, room.big_blind]);
-
-  const dirty = Number(small) !== room.small_blind || Number(big) !== room.big_blind;
-
+  const level = table.game.level!;
+  const last = level.idx >= level.count - 1;
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-2/60 p-3">
-      <label className="flex items-center justify-between gap-3">
-        <span>
-          <span className="block text-sm font-semibold">Approve player actions</span>
-          <span className="block text-xs text-muted-foreground">Off: actions apply as soon as players tap them.</span>
-        </span>
-        <Switch
-          checked={room.require_approval}
-          aria-label="Approve player actions"
-          onCheckedChange={(on) => run("Could not change the setting", (s) => api.updateSettings(s, { requireApproval: on }))}
-        />
-      </label>
-
-      <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-        <NumberField label="Small blind" value={small} onChange={setSmall} />
-        <NumberField label="Big blind" value={big} onChange={setBig} />
-        <button
-          disabled={!dirty}
-          onClick={() =>
-            run("Could not save the blinds", (s) => api.updateSettings(s, { smallBlind: Number(small), bigBlind: Number(big) }))
-          }
-          className="h-11 rounded-xl bg-surface-3 px-4 text-sm font-semibold uppercase tracking-wide transition-colors hover:bg-gold/15 hover:text-gold disabled:opacity-40"
-        >
-          Save
-        </button>
+    <div className="rounded-2xl border border-border bg-surface-2/60 p-3" data-testid="tournament-controls">
+      <p className="text-sm">
+        <b>{level.level.break ? "Break" : `Level ${level.level_no}`}</b>{" "}
+        <span className="text-muted-foreground">· {levelText(level.level)} · {clockText(level.seconds_left)} left</span>
+      </p>
+      {level.next && <p className="text-xs text-muted-foreground">Next: {levelText(level.next)}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <MiniButton onClick={() => run("Could not change the clock", (s) => api.pauseClock(s, !level.paused))}>
+          {level.paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+          {level.paused ? "Resume clock" : "Pause clock"}
+        </MiniButton>
+        {!last && (
+          <MiniButton onClick={() => run("Could not skip", (s) => api.nextLevel(s))}>
+            <SkipForward className="h-3.5 w-3.5" /> {level.level.break ? "End the break" : "Next level"}
+          </MiniButton>
+        )}
       </div>
-      <p className="text-[11px] text-muted-foreground">New blinds apply from the next hand.</p>
     </div>
   );
 }
 
-function NumberField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function BombPot({ table }: { table: Snapshot }) {
+  const run = useHostAction();
+  const [amount, setAmount] = useState(String(table.room.big_blind * 2));
+  const queued = table.game.bomb_next;
   return (
-    <label className="block">
-      <span className="mb-1 block text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
-        inputMode="numeric"
-        aria-label={label}
-        className="h-11 w-full rounded-xl border border-border-strong bg-surface-2 px-3 font-mono-tabular text-sm outline-none focus:border-gold/60"
-      />
-    </label>
+    <div className="rounded-2xl border border-border bg-surface-2/60 p-3" data-testid="bomb-pot">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Bomb className="h-4 w-4 text-gold" /> Bomb pot
+      </p>
+      {queued > 0 ? (
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">Next hand: everyone puts in {queued.toLocaleString()}, betting starts on the flop.</p>
+          <MiniButton onClick={() => run("Could not cancel", (s) => api.setBombPot(s, 0))}>Cancel</MiniButton>
+        </div>
+      ) : (
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
+            inputMode="numeric"
+            aria-label="Bomb pot amount"
+            className="h-10 w-28 rounded-xl border border-border-strong bg-surface-2 px-3 font-mono-tabular text-sm outline-none focus:border-gold/60"
+          />
+          <MiniButton onClick={() => run("Could not set the bomb pot", (s) => api.setBombPot(s, Number(amount || 0)))}>
+            Next hand is a bomb pot
+          </MiniButton>
+        </div>
+      )}
+    </div>
   );
 }
 
 function ChipRow({ player, table }: { player: TablePlayer; table: Snapshot }) {
   const run = useHostAction();
-  const { session } = useTableContext();
+  const { session, isOwner } = useTableContext();
   const inHand =
     ["preflop", "flop", "turn", "river", "showdown"].includes(table.game.stage) &&
     (player.status === "active" || player.status === "all_in");
+  const playing = table.room.status === "playing";
+  const tournament = table.room.mode === "tournament";
   const adjust = (delta: number) => run("Could not update chips", (s) => api.adjustBalance(s, player.id, delta));
+  const isMe = player.id === session?.playerId;
 
   return (
-    <li className="flex flex-col gap-2 rounded-2xl bg-surface-2 border border-border/70 p-3">
+    <li className="flex flex-col gap-2 rounded-2xl bg-surface-2 border border-border/70 p-3" data-testid={`chips-${player.name}`}>
       <div className="flex items-center gap-3">
         <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-pot ring-1 ring-border-strong text-gold font-display">
           {player.name.charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{player.name}</p>
+          <p className="truncate text-sm font-semibold text-foreground">
+            {player.name}
+            {player.is_host && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-gold">host</span>}
+            {player.is_cohost && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-gold">co-host</span>}
+          </p>
           <p className="text-[11px] text-muted-foreground font-mono-tabular tabular">
-            {player.balance.toLocaleString()} chips{inHand ? " · in the hand" : ""}
+            {player.balance.toLocaleString()} chips · in {player.total_in.toLocaleString()}
+            {inHand ? " · in the hand" : ""}
           </p>
         </div>
-        {!player.is_host && player.id !== session?.playerId && (
+        {!player.is_host && isOwner && (
+          <button
+            aria-label={player.is_cohost ? `Remove ${player.name} as co-host` : `Make ${player.name} a co-host`}
+            title={player.is_cohost ? "Remove co-host" : "Make co-host"}
+            onClick={() => run("Could not change co-host", (s) => api.setCohost(s, player.id, !player.is_cohost))}
+            className={cn(
+              "grid h-8 w-8 place-items-center rounded-full hover:bg-gold/15",
+              player.is_cohost ? "text-gold" : "text-muted-foreground",
+            )}
+          >
+            <Shield className="h-4 w-4" />
+          </button>
+        )}
+        {!player.is_host && (
+          <button
+            aria-label={`Make ${player.name} the host`}
+            title="Hand the host role over"
+            onClick={() => {
+              if (window.confirm(`Make ${player.name} the host? ${isMe ? "" : "You'll no longer run the table."}`)) {
+                void run("Could not hand over", (s) => api.transferHost(s, player.id));
+              }
+            }}
+            className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-gold/15 hover:text-gold"
+          >
+            <Crown className="h-4 w-4" />
+          </button>
+        )}
+        {!player.is_host && !isMe && (
           <button
             aria-label={`Remove ${player.name}`}
             onClick={() => {
@@ -272,12 +334,44 @@ function ChipRow({ player, table }: { player: TablePlayer; table: Snapshot }) {
         )}
       </div>
       <div className={cn("flex items-center justify-end gap-1.5", inHand && "opacity-40")}>
-        <ChipStepper disabled={inHand} label={`Remove 100 from ${player.name}`} onClick={() => adjust(-100)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" />
-        <ChipStepper disabled={inHand} label={`Remove 10 from ${player.name}`} onClick={() => adjust(-10)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" small />
-        <ChipStepper disabled={inHand} label={`Add 10 to ${player.name}`} onClick={() => adjust(10)} icon={<Plus className="h-3.5 w-3.5" />} variant="white" small />
-        <ChipStepper disabled={inHand} label={`Add 100 to ${player.name}`} onClick={() => adjust(100)} icon={<Plus className="h-3.5 w-3.5" />} variant="gold" />
+        {playing && table.room.allow_rebuys && (!tournament || player.balance === 0) && (
+          <button
+            disabled={inHand}
+            onClick={() =>
+              run("Could not add the rebuy", (s) => api.addRebuy(s, player.id, table.room.base_balance))
+            }
+            className="mr-auto rounded-full border border-gold/40 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-gold hover:bg-gold/15"
+          >
+            Rebuy {table.room.base_balance.toLocaleString()}
+          </button>
+        )}
+        {!tournament && (
+          <>
+            <ChipStepper disabled={inHand} label={`Remove 100 from ${player.name}`} onClick={() => adjust(-100)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" />
+            <ChipStepper disabled={inHand} label={`Remove 10 from ${player.name}`} onClick={() => adjust(-10)} icon={<Minus className="h-3.5 w-3.5" />} variant="black" small />
+            <ChipStepper disabled={inHand} label={`Add 10 to ${player.name}`} onClick={() => adjust(10)} icon={<Plus className="h-3.5 w-3.5" />} variant="white" small />
+            <ChipStepper disabled={inHand} label={`Add 100 to ${player.name}`} onClick={() => adjust(100)} icon={<Plus className="h-3.5 w-3.5" />} variant="gold" />
+          </>
+        )}
       </div>
     </li>
+  );
+}
+
+function RoundButton({ children, onClick, label, danger }: { children: ReactNode; onClick: () => void; label: string; danger?: boolean }) {
+  return (
+    <button
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "grid h-10 w-10 shrink-0 place-items-center rounded-full",
+        danger
+          ? "border-2 border-destructive/60 text-destructive hover:bg-destructive hover:text-destructive-foreground"
+          : "bg-gradient-gold text-gold-foreground shadow-gold-glow",
+      )}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -286,7 +380,7 @@ function PanelButton({ children, onClick, primary }: { children: ReactNode; onCl
     <button
       onClick={onClick}
       className={cn(
-        "h-12 rounded-2xl text-sm font-bold uppercase tracking-wide transition-all active:scale-[0.98]",
+        "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-bold uppercase tracking-wide transition-all active:scale-[0.98]",
         primary
           ? "bg-gradient-raise text-gold-foreground shadow-gold-glow hover:brightness-110"
           : "border border-border-strong bg-surface-3 text-foreground hover:border-gold/40",
@@ -301,7 +395,7 @@ function MiniButton({ children, onClick }: { children: ReactNode; onClick: () =>
   return (
     <button
       onClick={onClick}
-      className="rounded-full border border-border-strong bg-surface-3 px-4 py-2 text-xs font-semibold uppercase tracking-wide hover:border-gold/40"
+      className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface-3 px-4 py-2 text-xs font-semibold uppercase tracking-wide hover:border-gold/40"
     >
       {children}
     </button>

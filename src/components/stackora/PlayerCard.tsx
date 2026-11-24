@@ -2,7 +2,7 @@ import { useCountUp } from "@/hooks/use-count-up";
 import { statusLabel } from "@/lib/tableRules";
 import { cn } from "@/lib/utils";
 import type { TablePlayer } from "@/types/table";
-import { Crown } from "lucide-react";
+import { Crown, Shield } from "lucide-react";
 
 function Badges({ badges }: { badges: string[] }) {
   return (
@@ -10,7 +10,7 @@ function Badges({ badges }: { badges: string[] }) {
       {badges.map((badge) => (
         <span
           key={badge}
-          title={badge === "D" ? "Dealer" : badge === "SB" ? "Small blind" : "Big blind"}
+          title={{ D: "Dealer", SB: "Small blind", BB: "Big blind", STR: "Straddle" }[badge] ?? badge}
           className={cn(
             "grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold tracking-wide",
             badge === "D" ? "bg-[hsl(45_30%_94%)] text-[hsl(150_30%_10%)]" : "bg-surface-3 text-gold ring-1 ring-gold/30",
@@ -35,7 +35,7 @@ export function PlayerCard({
   compact?: boolean;
   isYou?: boolean;
   isTurn?: boolean;
-  /** Table positions: "D" (dealer), "SB", "BB". */
+  /** Table positions: "D" (dealer), "SB", "BB", "STR" (straddle). */
   badges?: string[];
   /** In the lobby everyone is simply "Ready" rather than "Next hand". */
   lobby?: boolean;
@@ -45,7 +45,7 @@ export function PlayerCard({
 
   const isFolded = player.status === "folded";
   const isAllIn = player.status === "all_in";
-  const isSidelined = player.status === "out" || player.status === "waiting";
+  const isSidelined = player.status === "out" || player.status === "waiting" || player.status === "pending";
 
   return (
     <div
@@ -77,6 +77,15 @@ export function PlayerCard({
             <Crown className="h-3 w-3" />
           </span>
         )}
+        {player.is_cohost && (
+          <span
+            className="absolute -top-1 -right-1 grid place-items-center h-5 w-5 rounded-full bg-surface-3 text-gold ring-1 ring-gold/40"
+            title="Co-host"
+            aria-label="Co-host"
+          >
+            <Shield className="h-3 w-3" />
+          </span>
+        )}
       </div>
 
       {/* Name + status */}
@@ -100,7 +109,15 @@ export function PlayerCard({
             )}
           >
             {isTurn && <span className="h-1.5 w-1.5 rounded-full bg-gold animate-pulse" />}
-            {isTurn ? (isYou ? "Your turn" : "Their turn") : lobby ? "Ready" : statusLabel(player.status)}
+            {isTurn
+              ? isYou
+                ? "Your turn"
+                : "Their turn"
+              : lobby
+                ? "Ready"
+                : player.eliminated && player.status === "out"
+                  ? "Knocked out"
+                  : statusLabel(player.status)}
           </span>
           {player.bet > 0 && !isFolded && (
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">

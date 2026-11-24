@@ -33,7 +33,7 @@ function fakeBackend(): Backend {
         throw toBackendError(err instanceof Error ? err.message : undefined);
       }
       const roomId = (args.p_room ?? (result as { room_id?: string } | null)?.room_id) as string | undefined;
-      if (name !== "get_table" && roomId) listeners.get(roomId)?.forEach((cb) => cb());
+      if (name !== "get_table" && name !== "tick" && roomId) listeners.get(roomId)?.forEach((cb) => cb());
       return result as T;
     },
     subscribe(roomId, onChange) {
@@ -90,23 +90,24 @@ describe("the app, end to end", () => {
     await user.click(await screen.findByRole("button", { name: /^call/i }));
     await waitFor(() => expect(pot()).toBe(50));
 
-    // --- Ann calls from her phone: it waits for the host
+    // --- Ann raises from her phone: a raise waits for the host (checks, calls and folds never do)
     const act = (seat: Seat, type: string, amount = 0) =>
       backend.rpc("submit_action", { p_room: seat.room_id, p_player: seat.player_id, p_token: seat.token, p_type: type, p_amount: amount });
-    await act(ann, "call");
+    await act(ann, "raise", 40);
     const hostButton = await screen.findByRole("button", { name: /host controls/i });
     await waitFor(() => expect(within(hostButton).getByTestId("pending-count")).toHaveTextContent("1"));
     expect(pot()).toBe(50);
 
     await user.click(hostButton);
     await user.click(await screen.findByRole("button", { name: /approve ann/i }));
-    await waitFor(() => expect(pot()).toBe(60));
+    await waitFor(() => expect(pot()).toBe(80));
 
-    // --- turn auto-approval off from the host panel, then Bob's actions apply on their own
-    await user.click(screen.getByRole("switch", { name: /approve player actions/i }));
-    await waitFor(() => expect(screen.getByRole("switch", { name: /approve player actions/i })).not.toBeChecked());
+    // --- turn approvals off from the host panel; Bob calls, the host calls
+    await user.click(screen.getByRole("switch", { name: /approve bets and raises/i }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: /approve bets and raises/i })).not.toBeChecked());
     await user.keyboard("{Escape}");
-    await act(bob, "check");
+    await act(bob, "call");
+    await user.click(await screen.findByRole("button", { name: /^call/i }));
     await user.click(await screen.findByRole("button", { name: /deal the flop/i }));
     await waitFor(() => expect(screen.getByTestId("stage")).toHaveTextContent(/flop/i));
 
@@ -126,9 +127,9 @@ describe("the app, end to end", () => {
     expect(award).toBeEnabled();
     await user.click(award);
 
-    expect(await screen.findByTestId("hand-result")).toHaveTextContent("Bob wins 60");
+    expect(await screen.findByTestId("hand-result")).toHaveTextContent("Bob wins 120");
     expect(pot()).toBe(0);
-    expect(within(screen.getByTestId("player-Bob")).getByText("1,040")).toBeInTheDocument();
+    expect(within(screen.getByTestId("player-Bob")).getByText("1,080")).toBeInTheDocument();
 
     // --- and on to the next hand
     await user.click(screen.getByRole("button", { name: /deal the next hand/i }));

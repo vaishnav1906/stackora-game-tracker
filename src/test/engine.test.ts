@@ -219,11 +219,11 @@ describe("betting rules", () => {
 });
 
 describe("host approval queue", () => {
-  it("player actions wait for the host; the host's own actions apply at once", async () => {
+  it("players' bets and raises wait for the host; the host's own actions apply at once", async () => {
     const t = await Table.create(engine, ["Host", "Ann", "Bob"], { approval: true });
-    const hostRes = await t.as("Host", "submit_action", { p_type: "call" });
+    const hostRes = await t.as("Host", "submit_action", { p_type: "raise", p_amount: 40 });
     expect(hostRes.status).toBe("applied");
-    const annRes = await t.as("Ann", "submit_action", { p_type: "call" });
+    const annRes = await t.as("Ann", "submit_action", { p_type: "raise", p_amount: 80 });
     expect(annRes.status).toBe("pending");
     let s = await t.snap();
     expect(s.pending).toHaveLength(1);
@@ -231,8 +231,16 @@ describe("host approval queue", () => {
     await t.host("resolve_action", { p_action: annRes.action_id, p_approve: true });
     s = await t.snap();
     expect(s.pending).toHaveLength(0);
-    expect(t.player(s, "Ann").bet).toBe(20);
+    expect(t.player(s, "Ann").bet).toBe(80);
     expect(await t.turnName()).toBe("Bob");
+  });
+
+  it("checks, calls and folds never wait for the host", async () => {
+    const t = await Table.create(engine, ["Host", "Ann", "Bob"], { approval: true });
+    await t.as("Host", "submit_action", { p_type: "call" });
+    expect(await t.as("Ann", "submit_action", { p_type: "call" })).toMatchObject({ status: "applied" });
+    expect(await t.as("Bob", "submit_action", { p_type: "check" })).toMatchObject({ status: "applied" });
+    expect((await t.snap()).game.street_done).toBe(true);
   });
 
   it("rejecting leaves the table untouched so the player can try again", async () => {
@@ -250,9 +258,9 @@ describe("host approval queue", () => {
   it("a new submission replaces the old one; players can cancel; only the host resolves", async () => {
     const t = await Table.create(engine, ["Host", "Ann", "Bob"], { approval: true });
     await t.as("Host", "submit_action", { p_type: "call" });
-    const first = await t.as("Ann", "submit_action", { p_type: "call" });
-    const second = await t.as("Ann", "submit_action", { p_type: "fold" });
-    expect((await t.snap()).pending.map((p) => p.type)).toEqual(["fold"]);
+    const first = await t.as("Ann", "submit_action", { p_type: "raise", p_amount: 60 });
+    const second = await t.as("Ann", "submit_action", { p_type: "raise", p_amount: 80 });
+    expect((await t.snap()).pending.map((p) => p.amount)).toEqual([80]);
     await expectError(t.as("Ann", "resolve_action", { p_action: second.action_id, p_approve: true }), "host_only");
     await expectError(t.host("resolve_action", { p_action: first.action_id, p_approve: true }), "action_gone");
     await t.as("Ann", "cancel_action");
