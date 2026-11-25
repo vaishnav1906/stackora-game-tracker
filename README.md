@@ -28,10 +28,14 @@ own phone, and the app does the arithmetic: blinds, minimum raises, side pots, s
 - A live table: pot, blinds, antes, dealer button, whose turn it is, everyone's chips and bets
 - Fold, check, call, or raise with a slider, chip shortcuts and Min / ½ Pot / Pot / All In
 - A chime and a vibration on your turn, an optional shot clock with a time bank, and the screen stays on
+- Moves announced out loud ("Ann raises to 40", "Bob calls", "Cat folds", "Dan is all in for 500", "The flop",
+  "Bob wins 120"), using the phone's own voice, offline too. On by default on the host's phone, the table display
+  and an offline table (so the table hears it once); any phone can switch it in the table menu
 - Ask for a rebuy or a top-up; see "if we stopped now" and who would pay whom
 - The table log, standings, and the whole night as a spreadsheet (CSV) or a printout
 
 **Host** (and co-hosts)
+- Starts a table with just a buy-in; everything below is optional, under **Additional settings**
 - Cash game or tournament; buy-in chips and what a buy-in costs in money; blinds, ante, straddle
 - Approves players' bets and raises (all of them, only big ones, or automatically after a few seconds). Checks, calls
   and folds never wait
@@ -203,7 +207,7 @@ select at, message, url, agent from client_errors order by at desc limit 50;
 ## Tests
 
 ```bash
-npm test          # 147 tests, about 10 seconds
+npm test          # 173 tests, about 10 seconds
 npm run lint
 npx tsc -p tsconfig.app.json --noEmit
 ```
@@ -215,8 +219,8 @@ npx tsc -p tsconfig.app.json --noEmit
 - **The whole app** is rendered against that same engine and a hand is played by clicking: create, join, bet, approve,
   deal streets, showdown, award, next hand.
 - **The offline table**: the app's on-device backend installs the engine and plays a full hand.
-- Helpers (settle-up, money, tournament levels, CSV export, wording, bet maths, every error message), install steps per
-  device, the app manifest and the service worker have unit tests.
+- Helpers (settle-up, money, tournament levels, CSV export, spoken announcements, wording, bet maths, every error
+  message), install steps per device, the app manifest and the service worker have unit tests.
 
 Before each release the app was also played in real Chrome with simulated phones against the live database (a full
 hand, edge cases, every feature), on iPhone, iPad and Android sizes, and offline on a tablet with the network off.
@@ -245,6 +249,7 @@ src/
   services/gameService.ts typed calls to the game functions
   hooks/useTable.ts      keeps the table fresh (realtime, polling, wake-up refresh, timers)
   hooks/useAlerts.ts     turn chime, vibration, keep-awake, countdowns
+  hooks/useAnnouncements.ts  says new moves out loud (lib/announce.ts turns log lines into speech)
   state/                 table context shared by the screens
   pages/                 Index, Lobby, Game, Display (table screen), Club (leaderboard)
   components/stackora/   player cards, pot, bet controls, host panel, settings, showdown, settle-up, menus

@@ -7,17 +7,44 @@ import { PotDisplay } from "@/components/stackora/PotDisplay";
 import { TableActions } from "@/components/stackora/TableActions";
 import { TableMenu } from "@/components/stackora/TableMenu";
 import { toast } from "@/hooks/use-toast";
-import { useKeepAwake, useShotClock, useTurnAlerts } from "@/hooks/useAlerts";
+import {
+  useKeepAwake,
+  usePrefs,
+  useShotClock,
+  useTurnAlerts,
+} from "@/hooks/useAlerts";
+import { useAnnouncements } from "@/hooks/useAnnouncements";
 import { useOrientation } from "@/hooks/use-orientation";
-import { isBettingStage, seatBadges, seated, stageLabel } from "@/lib/tableRules";
+import {
+  isBettingStage,
+  seatBadges,
+  seated,
+  stageLabel,
+} from "@/lib/tableRules";
 import { useTableContext } from "@/state/table";
 import { ArrowLeft, Bomb } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export default function Game() {
-  const { session, table, status, error, me, isHost, isMyTurn, clockOffset } = useTableContext();
-  const clock = useShotClock(isMyTurn ? (table?.turn ?? null) : null, clockOffset);
+  const {
+    session,
+    table,
+    status,
+    error,
+    me,
+    isHost,
+    isMyTurn,
+    clockOffset,
+    offline,
+  } = useTableContext();
+  const [prefs] = usePrefs();
+  // one phone speaking is enough: by default the host's (or the offline device); anyone can switch it in the menu
+  useAnnouncements(table?.log, prefs.voice ?? (isHost || offline));
+  const clock = useShotClock(
+    isMyTurn ? (table?.turn ?? null) : null,
+    clockOffset,
+  );
   useTurnAlerts(isMyTurn, clock?.seconds ?? null);
   useKeepAwake(Boolean(table && table.room.status === "playing"));
   const orientation = useOrientation();
@@ -49,13 +76,16 @@ export default function Game() {
   }, [orientation, hasTable]);
 
   useEffect(() => {
-    if (status === "error" && error) toast({ title: "Could not load the table", description: error.message });
+    if (status === "error" && error)
+      toast({ title: "Could not load the table", description: error.message });
   }, [status, error]);
 
   if (!table) {
     return (
       <main className="min-h-screen grid place-items-center felt-bg text-sm text-muted-foreground">
-        {status === "error" ? "Can't reach the table. Retrying…" : "Loading the table…"}
+        {status === "error"
+          ? "Can't reach the table. Retrying…"
+          : "Loading the table…"}
       </main>
     );
   }
@@ -64,7 +94,8 @@ export default function Game() {
 
   const { game, room } = table;
   const players = seated(table);
-  const badgesFor = (id: string) => seatBadges(table, players.find((p) => p.id === id)!);
+  const badgesFor = (id: string) =>
+    seatBadges(table, players.find((p) => p.id === id)!);
   const betting = isBettingStage(game.stage);
 
   const PlayersList = ({ compact = false }: { compact?: boolean }) => (
@@ -93,7 +124,10 @@ export default function Game() {
         <ArrowLeft className="h-4 w-4" />
       </button>
       <div className="text-center">
-        <div className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground font-semibold" data-testid="stage">
+        <div
+          className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground font-semibold"
+          data-testid="stage"
+        >
           Hand {game.hand_no} · {stageLabel(game.stage)}
         </div>
         <div className="text-xs font-mono-tabular text-foreground/80 mt-0.5">
@@ -107,7 +141,9 @@ export default function Game() {
               {room.ante > 0 && <> · Ante {room.ante}</>}
             </>
           )}
-          {betting && game.current_bet > 0 && <> · Bet {game.current_bet.toLocaleString()}</>}
+          {betting && game.current_bet > 0 && (
+            <> · Bet {game.current_bet.toLocaleString()}</>
+          )}
           {game.level && (
             <>
               {" · "}
@@ -151,9 +187,20 @@ export default function Game() {
   }
 
   return (
-    <main className="min-h-screen felt-bg" style={{ "--dock-h": `${dockHeight}px` } as CSSProperties}>
+    <main
+      className="min-h-screen felt-bg"
+      style={{ "--dock-h": `${dockHeight}px` } as CSSProperties}
+    >
       <ConnectionBanner />
-      <div className="mx-auto max-w-xl flex flex-col gap-6 px-5 py-5" style={{ paddingBottom: dockHeight + 32 + (isHost ? 64 : 0) /* room for the floating Host button */ }}>
+      <div
+        className="mx-auto max-w-xl flex flex-col gap-6 px-5 py-5"
+        style={{
+          paddingBottom:
+            dockHeight +
+            32 +
+            (isHost ? 64 : 0) /* room for the floating Host button */,
+        }}
+      >
         {Header}
         <section className="mt-2 grid place-items-center">
           <PotDisplay pot={game.pot} />
