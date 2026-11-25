@@ -137,6 +137,25 @@ describe("the app, end to end", () => {
     expect(pot()).toBe(30);
   }, 60_000);
 
+  it("the lobby asks only for the buy-in; everything else is under Additional settings", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText("Your name"), "Host");
+    await user.click(screen.getByRole("button", { name: /create game/i }));
+    const buyIn = await screen.findByLabelText("Buy-in chips");
+    expect(screen.queryByLabelText("Small blind")).not.toBeInTheDocument(); // folded away
+
+    await user.clear(buyIn);
+    await user.type(buyIn, "2500{Enter}");
+    await waitFor(() => expect(within(screen.getByTestId("player-Host")).getByText("2,500")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "500" })); // quick picks
+    await waitFor(() => expect(within(screen.getByTestId("player-Host")).getByText("500")).toBeInTheDocument());
+
+    await user.click(screen.getByTestId("additional-settings"));
+    expect(await screen.findByLabelText("Small blind")).toBeInTheDocument();
+    expect(screen.queryAllByLabelText("Buy-in chips")).toHaveLength(1); // not repeated inside
+  });
+
   it("shows a friendly message for a wrong room code", async () => {
     const user = userEvent.setup();
     render(<App />);
