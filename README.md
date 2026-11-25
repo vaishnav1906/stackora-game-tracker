@@ -29,8 +29,8 @@ own phone, and the app does the arithmetic: blinds, minimum raises, side pots, s
 - Fold, check, call, or raise with a slider, chip shortcuts and Min / ½ Pot / Pot / All In
 - A chime and a vibration on your turn, an optional shot clock with a time bank, and the screen stays on
 - Moves announced out loud ("Ann raises to 40", "Bob calls", "Cat folds", "Dan is all in for 500", "The flop",
-  "Bob wins 120"), using the phone's own voice, offline too. On by default on the host's phone, the table display
-  and an offline table (so the table hears it once); any phone can switch it in the table menu
+  "Bob wins 120"), using the phone's own voice, offline too. Only the host's phone, the table display and an offline
+  table speak, so the table hears each move once (the host can switch it off in the table menu)
 - Ask for a rebuy or a top-up; see "if we stopped now" and who would pay whom
 - The table log, standings, and the whole night as a spreadsheet (CSV) or a printout
 

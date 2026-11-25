@@ -1,5 +1,5 @@
 // This phone's own preferences (not shared with the table).
-/** voice: say moves out loud. null = the default for this device (on for the host, the table display, offline). */
+/** voice: say moves out loud (only the host's phone, the table display and an offline table ever speak). null = on. */
 export type Prefs = { sound: boolean; vibrate: boolean; keepAwake: boolean; voice: boolean | null };
 
 const KEY = "stackora.prefs";

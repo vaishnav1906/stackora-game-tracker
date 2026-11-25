@@ -36,7 +36,7 @@ function Heading({ children }: { children: ReactNode }) {
 
 /** Standings, settle-up, the table log, export, this phone's alerts, and a way to leave. Every player. */
 export function TableMenu() {
-  const { table, session, me, stand, isHost, offline } = useTableContext();
+  const { table, session, me, stand, isOwner, offline } = useTableContext();
   const [prefs, setPrefs] = usePrefs();
   const nav = useNavigate();
   if (!table) return null;
@@ -198,17 +198,19 @@ export function TableMenu() {
               aria-label="Vibrate on your turn"
             />
           </label>
-          <label className="flex items-center justify-between">
-            Announce moves out loud
-            <Switch
-              checked={prefs.voice ?? (isHost || offline)}
-              onCheckedChange={(on) => {
-                setPrefs({ voice: on });
-                if (on) say("Announcements on"); // also lets iPhones speak from now on
-              }}
-              aria-label="Announce moves out loud"
-            />
-          </label>
+          {(isOwner || offline) && (
+            <label className="flex items-center justify-between">
+              Announce moves out loud
+              <Switch
+                checked={prefs.voice ?? true}
+                onCheckedChange={(on) => {
+                  setPrefs({ voice: on });
+                  if (on) say("Announcements on"); // also lets iPhones speak from now on
+                }}
+                aria-label="Announce moves out loud"
+              />
+            </label>
+          )}
           <label className="flex items-center justify-between">
             Keep the screen on
             <Switch

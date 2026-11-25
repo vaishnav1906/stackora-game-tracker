@@ -34,13 +34,14 @@ export default function Game() {
     error,
     me,
     isHost,
+    isOwner,
     isMyTurn,
     clockOffset,
     offline,
   } = useTableContext();
   const [prefs] = usePrefs();
-  // one phone speaking is enough: by default the host's (or the offline device); anyone can switch it in the menu
-  useAnnouncements(table?.log, prefs.voice ?? (isHost || offline));
+  // only the host's phone (or an offline table's device) speaks, so the table hears each move once
+  useAnnouncements(table?.log, (isOwner || offline) && (prefs.voice ?? true));
   const clock = useShotClock(
     isMyTurn ? (table?.turn ?? null) : null,
     clockOffset,
