@@ -55,7 +55,13 @@ const fromRoom = (room: Snapshot["room"]): Draft => ({
  * Every table setting. In the lobby everything can change; once the game runs, the buy-in, its price and the
  * game type are fixed (the ledger depends on them).
  */
-export function TableSettings({ table }: { table: Snapshot }) {
+export function TableSettings({
+  table,
+  hideBuyIn = false,
+}: {
+  table: Snapshot;
+  hideBuyIn?: boolean;
+}) {
   const { session, refresh, offline } = useTableContext();
   const { room } = table;
   const inLobby = room.status === "waiting";
@@ -176,14 +182,22 @@ export function TableSettings({ table }: { table: Snapshot }) {
       )}
 
       <Group title="Chips and money" icon={<Coins className="h-3.5 w-3.5" />}>
-        <div className="grid grid-cols-[1fr_1fr_4.5rem] gap-2">
+        <div
+          className={
+            hideBuyIn
+              ? "grid grid-cols-[1fr_4.5rem] gap-2"
+              : "grid grid-cols-[1fr_1fr_4.5rem] gap-2"
+          }
+        >
+          {!hideBuyIn && (
+            <NumberField
+              label="Buy-in chips"
+              {...field("buyIn")}
+              disabled={!inLobby}
+            />
+          )}
           <NumberField
-            label="Buy-in chips"
-            {...field("buyIn")}
-            disabled={!inLobby}
-          />
-          <NumberField
-            label="Price"
+            label={hideBuyIn ? "Price of a buy-in" : "Price"}
             {...field("price")}
             decimals
             disabled={!inLobby}

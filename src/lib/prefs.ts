@@ -1,8 +1,9 @@
 // This phone's own preferences (not shared with the table).
-export type Prefs = { sound: boolean; vibrate: boolean; keepAwake: boolean };
+/** voice: say moves out loud (only the host's phone, the table display and an offline table ever speak). null = on. */
+export type Prefs = { sound: boolean; vibrate: boolean; keepAwake: boolean; voice: boolean | null };
 
 const KEY = "stackora.prefs";
-const DEFAULTS: Prefs = { sound: true, vibrate: true, keepAwake: true };
+const DEFAULTS: Prefs = { sound: true, vibrate: true, keepAwake: true, voice: null };
 
 export function loadPrefs(): Prefs {
   try {

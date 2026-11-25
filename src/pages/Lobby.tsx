@@ -3,14 +3,28 @@ import { AddPlayers } from "@/components/stackora/AddPlayers";
 import { Logo } from "@/components/stackora/Logo";
 import { PlayerCard } from "@/components/stackora/PlayerCard";
 import { RoomCode } from "@/components/stackora/RoomCode";
+import { BuyInSetting } from "@/components/stackora/BuyInSetting";
+import { buyInSaved } from "@/lib/pendingBuyIn";
 import { TableSettings } from "@/components/stackora/TableSettings";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { toast } from "@/hooks/use-toast";
 import { levelText } from "@/lib/levels";
 import { formatMoney } from "@/lib/settle";
 import { approvalSummary, friendlyError, seated } from "@/lib/tableRules";
 import * as api from "@/services/gameService";
 import { useTableContext } from "@/state/table";
-import { ArrowLeft, Hourglass, LogOut, Play, Settings } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  Hourglass,
+  LogOut,
+  Play,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -19,6 +33,7 @@ export default function Lobby() {
   const { session, table, status, isHost, me, refresh, stand, offline } =
     useTableContext();
   const [starting, setStarting] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const room = table?.room;
 
@@ -46,6 +61,7 @@ export default function Lobby() {
   const start = async () => {
     setStarting(true);
     try {
+      await buyInSaved();
       await api.startGame(session);
       await refresh();
       nav("/game");
@@ -167,12 +183,34 @@ export default function Lobby() {
       </section>
 
       {isHost && (
-        <section className="mt-6">
-          <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
-            <Settings className="h-3.5 w-3.5" />
-            Game Settings
-          </div>
-          <TableSettings table={table} />
+        <section className="mt-6 flex flex-col gap-3">
+          {/* the only thing a host has to decide; everything else has sensible defaults */}
+          <BuyInSetting table={table} />
+          <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
+            <CollapsibleTrigger asChild>
+              <button
+                className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left transition-colors hover:border-gold/40"
+                data-testid="additional-settings"
+              >
+                <SlidersHorizontal className="h-4 w-4 shrink-0 text-gold" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">
+                    Additional settings
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    Optional: {tournament ? "tournament levels" : "blinds"},
+                    money, approvals, clock, privacy, club
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${moreOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-3">
+              <TableSettings table={table} hideBuyIn />
+            </CollapsibleContent>
+          </Collapsible>
         </section>
       )}
 
