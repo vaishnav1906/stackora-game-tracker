@@ -10,6 +10,11 @@ own phone, and the app does the arithmetic: blinds, minimum raises, side pots, s
 **Live:** https://stackora-ruddy.vercel.app · Android app: [stackora.apk](https://stackora-ruddy.vercel.app/downloads/stackora.apk) (1.8 MB)
 
 <p align="center">
+  <a href="docs/media/demo.mp4"><img src="docs/media/demo.gif" alt="Three phones at one Stackora table in use" width="760"></a><br>
+  <a href="docs/media/demo.mp4"><b>▶ Watch the full demo video</b></a> (three phones playing one hand)
+</p>
+
+<p align="center">
   <img src="docs/screens/table.png" alt="The table: pot, players, dealer and blind badges" width="200">
   <img src="docs/screens/your-turn.png" alt="Your turn: bet slider, chip shortcuts, fold, call and raise" width="200">
   <img src="docs/screens/side-pots.png" alt="Showdown with a main pot, a side pot and a returned bet" width="200">
@@ -18,6 +23,10 @@ own phone, and the app does the arithmetic: blinds, minimum raises, side pots, s
   <img src="docs/screens/host-panel.png" alt="Host controls: undo, act for a player, bomb pot, rebuys and co-hosts" width="200">
   <img src="docs/screens/settle-up.png" alt="Game over: results in money and who pays whom" width="200">
   <img src="docs/screens/table-display.png" alt="Table display for a TV or tablet: pot, whose turn, every stack" width="400">
+</p>
+
+<p align="center">
+  <img src="docs/media/02-approve.webp" alt="The host approves a raise while the other two phones wait" width="760">
 </p>
 
 ## What it does
